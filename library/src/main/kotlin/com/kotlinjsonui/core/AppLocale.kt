@@ -76,3 +76,42 @@ object DateFormats {
         return null
     }
 }
+
+/**
+ * The value of a date SelectBox, by datePickerMode: written in the mode's fixed
+ * pattern in Locale.ROOT (date "yyyy-MM-dd", time "HH:mm", dateAndTime
+ * "yyyy-MM-dd HH:mm"), apart from dateFormat, which shapes the label only, and
+ * read with that pattern first, then the label's — in the app's language, then
+ * the device's (the language a label was written in before 2.43.3). Held to
+ * jsonui-cli shared/core/select_box_date_value_vectors.json
+ * (SelectBoxDateValueVectorsTest).
+ */
+internal object DateSelectBoxValue {
+    fun pattern(datePickerMode: String): String = when (datePickerMode) {
+        "time" -> "HH:mm"
+        "dateAndTime" -> "yyyy-MM-dd HH:mm"
+        else -> "yyyy-MM-dd"
+    }
+
+    /** selectedDate: the bound value. */
+    fun readValue(
+        text: String,
+        datePickerMode: String,
+        dateFormat: String?,
+        app: Locale = AppLocale.current(),
+        device: Locale = Locale.getDefault(),
+    ): Date? = read(text, datePickerMode, dateFormat, app, device)
+
+    /** minimumDate / maximumDate: read as the value is. */
+    fun readBound(
+        text: String,
+        datePickerMode: String,
+        dateFormat: String?,
+        app: Locale = AppLocale.current(),
+        device: Locale = Locale.getDefault(),
+    ): Date? = read(text, datePickerMode, dateFormat, app, device)
+
+    private fun read(text: String, datePickerMode: String, dateFormat: String?, app: Locale, device: Locale): Date? =
+        DateFormats.parseValue(text, pattern(datePickerMode))
+            ?: dateFormat?.let { DateFormats.parseDisplay(text, it, app, device) }
+}

@@ -5,6 +5,7 @@ import com.kotlinjsonui.core.jsonUILineHeight
 import com.kotlinjsonui.core.jsonUIFontSize
 import com.kotlinjsonui.core.AppLocale
 import com.kotlinjsonui.core.DateFormats
+import com.kotlinjsonui.core.DateSelectBoxValue
 import androidx.compose.foundation.background
 import com.kotlinjsonui.core.Configuration
 import com.kotlinjsonui.core.ResolvedFont
@@ -101,13 +102,8 @@ fun DateSelectBox(
     // Locale.ROOT and reads it the same way; a value in the label's form (one
     // an app keeps as the text it shows) reads in the app's language, then
     // the device's — the language a label was written in before 2.43.3.
-    val valuePattern = when (datePickerMode) {
-        "time" -> "HH:mm"
-        "dateAndTime" -> "yyyy-MM-dd HH:mm"
-        else -> "yyyy-MM-dd"
-    }
     fun readValue(text: String): Date? =
-        DateFormats.parseValue(text, valuePattern) ?: DateFormats.parseDisplay(text, dateFormat, displayLocale)
+        DateSelectBoxValue.readValue(text, datePickerMode, dateFormat, displayLocale)
 
     // Parse current value if not empty
     LaunchedEffect(value) {
@@ -125,12 +121,14 @@ fun DateSelectBox(
         }
     }
     
-    // Parse min/max dates
-    val minCalendar = remember(minimumDate) {
+    // Parse min/max dates: read as the value is (DateSelectBoxValue.readBound);
+    // one that does not read is today, as before. They were read as yyyy-MM-dd
+    // whatever the mode, so a time picker's "22:00" was never read.
+    val minCalendar = remember(minimumDate, datePickerMode, dateFormat, displayLocale) {
         minimumDate?.let {
             Calendar.getInstance().apply {
                 try {
-                    time = DateFormats.parseValue(it, "yyyy-MM-dd") ?: Date()
+                    time = DateSelectBoxValue.readBound(it, datePickerMode, dateFormat, displayLocale) ?: Date()
                 } catch (e: Exception) {
                     // Invalid date format
                 }
@@ -138,11 +136,11 @@ fun DateSelectBox(
         }
     }
     
-    val maxCalendar = remember(maximumDate) {
+    val maxCalendar = remember(maximumDate, datePickerMode, dateFormat, displayLocale) {
         maximumDate?.let {
             Calendar.getInstance().apply {
                 try {
-                    time = DateFormats.parseValue(it, "yyyy-MM-dd") ?: Date()
+                    time = DateSelectBoxValue.readBound(it, datePickerMode, dateFormat, displayLocale) ?: Date()
                 } catch (e: Exception) {
                     // Invalid date format
                 }

@@ -16,8 +16,10 @@ import java.util.TimeZone
  * date "yyyy-MM-dd", time "HH:mm", dateAndTime "yyyy-MM-dd HH:mm", Locale.ROOT,
  * 24-hour — apart from dateFormat, which shapes the label only; a value is read
  * with the fixed pattern first, then the label's pattern. DateSelectBox does
- * this through [DateFormats.value] and [DateFormats.parseValue] →
- * [DateFormats.parseDisplay]; this holds those to the shared cases.
+ * this through [DateSelectBoxValue] — [DateFormats.value] with its pattern,
+ * selectedDate read by readValue and minimumDate / maximumDate by readBound
+ * (parseValue → parseDisplay) — and this holds each to its shared cases:
+ * format, parse and bounds.
  *
  * src/test/resources/select_box_date_value_vectors.json is jsonui-cli
  * shared/core/select_box_date_value_vectors.json byte for byte, the same copy
@@ -31,12 +33,7 @@ class SelectBoxDateValueVectorsTest {
     private val patterns: Map<String, String> =
         vector.getAsJsonObject("patterns").entrySet().associate { it.key to it.value.asString }
 
-    /** The value patterns DateSelectBox writes with, by mode (its valuePattern). */
-    private val selectBoxPatterns = mapOf(
-        "date" to "yyyy-MM-dd",
-        "time" to "HH:mm",
-        "dateAndTime" to "yyyy-MM-dd HH:mm",
-    )
+    private val modes = listOf("date", "time", "dateAndTime")
 
     private val fields = listOf(Calendar.YEAR, Calendar.MONTH, Calendar.DAY_OF_MONTH, Calendar.HOUR_OF_DAY, Calendar.MINUTE)
     private val fieldNames = listOf("year", "month", "day", "hour", "minute")
@@ -55,6 +52,37 @@ class SelectBoxDateValueVectorsTest {
         return fields.map { if (it == Calendar.MONTH) c.get(it) + 1 else c.get(it) }
     }
 
+    /** The rows of [section] read with [read]; a row with no parts must not read. */
+    private fun readCases(
+        section: String,
+        app: Locale,
+        device: Locale,
+        read: (text: String, mode: String, display: String?) -> java.util.Date?,
+    ): List<String> {
+        val failures = mutableListOf<String>()
+        for (element in vector.getAsJsonArray(section)) {
+            val case = element.asJsonObject
+            val mode = case.get("mode").asString
+            val date = read(case.get("text").asString, mode, stringOrNull(case, "dateStringFormat"))
+            val expected = case.get("parts")?.takeUnless { it.isJsonNull }?.asJsonArray
+            if (expected == null) {
+                if (date != null) failures += "$section $case: read $date, expected nothing"
+                continue
+            }
+            if (date == null) {
+                failures += "$section $case: did not read"
+                continue
+            }
+            val got = partsOf(date)
+            val compared = vector.getAsJsonObject("compare").getAsJsonArray(mode).map { it.asString }
+            for (name in compared) {
+                val i = fieldNames.indexOf(name)
+                if (got[i] != expected[i].asInt) failures += "$section $case: $name ${got[i]}"
+            }
+        }
+        return failures
+    }
+
     /** Every case under the given app language, device locale and zone. */
     private fun failures(app: Locale, device: Locale, zone: TimeZone): List<String> {
         val savedLocale = Locale.getDefault()
@@ -66,32 +94,14 @@ class SelectBoxDateValueVectorsTest {
             for (element in vector.getAsJsonArray("format")) {
                 val case = element.asJsonObject
                 val mode = case.get("mode").asString
-                val got = DateFormats.value(patterns.getValue(mode)).format(dateOf(case.getAsJsonArray("parts")))
+                val got = DateFormats.value(DateSelectBoxValue.pattern(mode)).format(dateOf(case.getAsJsonArray("parts")))
                 if (got != case.get("value").asString) failures += "format $case: got $got"
             }
-            for (element in vector.getAsJsonArray("parse")) {
-                val case = element.asJsonObject
-                val mode = case.get("mode").asString
-                val text = case.get("text").asString
-                val display = stringOrNull(case, "dateStringFormat")
-                // DateSelectBox's read: the value pattern, then the label's.
-                val date = DateFormats.parseValue(text, patterns.getValue(mode))
-                    ?: display?.let { DateFormats.parseDisplay(text, it, app, device) }
-                val expected = case.get("parts")?.takeUnless { it.isJsonNull }?.asJsonArray
-                if (expected == null) {
-                    if (date != null) failures += "parse $case: read $date, expected nothing"
-                    continue
-                }
-                if (date == null) {
-                    failures += "parse $case: did not read"
-                    continue
-                }
-                val got = partsOf(date)
-                val compared = vector.getAsJsonObject("compare").getAsJsonArray(mode).map { it.asString }
-                for (name in compared) {
-                    val i = fieldNames.indexOf(name)
-                    if (got[i] != expected[i].asInt) failures += "parse $case: $name ${got[i]}"
-                }
+            failures += readCases("parse", app, device) { text, mode, display ->
+                DateSelectBoxValue.readValue(text, mode, display, app, device)
+            }
+            failures += readCases("bounds", app, device) { text, mode, display ->
+                DateSelectBoxValue.readBound(text, mode, display, app, device)
             }
         } finally {
             Locale.setDefault(savedLocale)
@@ -102,9 +112,13 @@ class SelectBoxDateValueVectorsTest {
 
     @Test
     fun theVectorNamesThePatternsDateSelectBoxWrites() {
-        assertEquals(selectBoxPatterns, patterns)
+        assertEquals(patterns.keys, modes.toSet())
+        for (mode in modes) assertEquals(mode, patterns.getValue(mode), DateSelectBoxValue.pattern(mode))
+        // countDown, and a mode the layout leaves out, write a date.
+        assertEquals("yyyy-MM-dd", DateSelectBoxValue.pattern("countDown"))
         assertTrue("format cases", vector.getAsJsonArray("format").size() >= 7)
         assertTrue("parse cases", vector.getAsJsonArray("parse").size() >= 9)
+        assertTrue("bounds cases", vector.getAsJsonArray("bounds").size() >= 9)
     }
 
     @Test
