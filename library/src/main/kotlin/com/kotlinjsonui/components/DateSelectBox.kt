@@ -136,6 +136,12 @@ fun DateSelectBox(
         }
     }
     
+    // A time field's bounds: that time on the day being picked, so minutes of
+    // the day; applied when the pick is confirmed (DateSelectBoxValue.timeRange).
+    val timeRange = remember(minimumDate, maximumDate, dateFormat, displayLocale) {
+        DateSelectBoxValue.timeRange(minimumDate, maximumDate, dateFormat, displayLocale)
+    }
+
     val maxCalendar = remember(maximumDate, datePickerMode, dateFormat, displayLocale) {
         maximumDate?.let {
             Calendar.getInstance().apply {
@@ -300,6 +306,13 @@ fun DateSelectBox(
 
                                 Button(
                                     onClick = {
+                                        // The wheel offers every time; a time outside
+                                        // minimumDate / maximumDate is written as the nearer end.
+                                        val (hour, minute) = DateSelectBoxValue.clampTime(
+                                            calendar.get(Calendar.HOUR_OF_DAY), calendar.get(Calendar.MINUTE), timeRange
+                                        )
+                                        calendar.set(Calendar.HOUR_OF_DAY, hour)
+                                        calendar.set(Calendar.MINUTE, minute)
                                         val newValue = DateFormats.value("HH:mm").format(calendar.time)
                                         onValueChange(newValue)
                                         scope.launch {
@@ -388,6 +401,13 @@ fun DateSelectBox(
 
                                 Button(
                                     onClick = {
+                                        // The wheel offers every time; a time outside
+                                        // minimumDate / maximumDate is written as the nearer end.
+                                        val (hour, minute) = DateSelectBoxValue.clampTime(
+                                            calendar.get(Calendar.HOUR_OF_DAY), calendar.get(Calendar.MINUTE), timeRange
+                                        )
+                                        calendar.set(Calendar.HOUR_OF_DAY, hour)
+                                        calendar.set(Calendar.MINUTE, minute)
                                         val newValue = DateFormats.value("HH:mm").format(calendar.time)
                                         onValueChange(newValue)
                                         scope.launch {

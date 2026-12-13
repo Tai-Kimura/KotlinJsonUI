@@ -19,7 +19,8 @@ import java.util.TimeZone
  * this through [DateSelectBoxValue] — [DateFormats.value] with its pattern,
  * selectedDate read by readValue and minimumDate / maximumDate by readBound
  * (parseValue → parseDisplay) — and this holds each to its shared cases:
- * format, parse and bounds.
+ * format, parse and bounds; and a time field's bounds in effect, timeRange and
+ * clampTime, to timeBounds.
  *
  * src/test/resources/select_box_date_value_vectors.json is jsonui-cli
  * shared/core/select_box_date_value_vectors.json byte for byte, the same copy
@@ -103,6 +104,22 @@ class SelectBoxDateValueVectorsTest {
             failures += readCases("bounds", app, device) { text, mode, display ->
                 DateSelectBoxValue.readBound(text, mode, display, app, device)
             }
+            // timeBounds: the range in effect and where a pick lands; the
+            // reported value is the landed time in the value's pattern.
+            for (element in vector.getAsJsonArray("timeBounds")) {
+                val case = element.asJsonObject
+                val range = DateSelectBoxValue.timeRange(
+                    stringOrNull(case, "minimumDate"), stringOrNull(case, "maximumDate"), null, app, device
+                )
+                val (pickHour, pickMinute) = case.get("pick").asString.split(":").map { it.toInt() }
+                val (hour, minute) = DateSelectBoxValue.clampTime(pickHour, pickMinute, range)
+                val landed = Calendar.getInstance().apply {
+                    set(Calendar.HOUR_OF_DAY, hour)
+                    set(Calendar.MINUTE, minute)
+                }.time
+                val got = DateFormats.value(DateSelectBoxValue.pattern("time")).format(landed)
+                if (got != case.get("value").asString) failures += "timeBounds $case: got $got"
+            }
         } finally {
             Locale.setDefault(savedLocale)
             TimeZone.setDefault(savedZone)
@@ -119,6 +136,7 @@ class SelectBoxDateValueVectorsTest {
         assertTrue("format cases", vector.getAsJsonArray("format").size() >= 7)
         assertTrue("parse cases", vector.getAsJsonArray("parse").size() >= 9)
         assertTrue("bounds cases", vector.getAsJsonArray("bounds").size() >= 9)
+        assertTrue("timeBounds cases", vector.getAsJsonArray("timeBounds").size() >= 8)
     }
 
     @Test

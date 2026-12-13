@@ -111,6 +111,36 @@ internal object DateSelectBoxValue {
         device: Locale = Locale.getDefault(),
     ): Date? = read(text, datePickerMode, dateFormat, app, device)
 
+    /**
+     * A time field's minimumDate / maximumDate in effect, as minutes of the
+     * day: each "HH:mm" bound is that time on the day being picked. A side
+     * not given, or that does not read, is null; a minimum later than its
+     * maximum (a range over midnight) applies no bound at all.
+     */
+    fun timeRange(
+        minimumDate: String?,
+        maximumDate: String?,
+        dateFormat: String?,
+        app: Locale = AppLocale.current(),
+        device: Locale = Locale.getDefault(),
+    ): Pair<Int?, Int?> {
+        fun minutes(text: String?): Int? = text?.let { readBound(it, "time", dateFormat, app, device) }?.let {
+            val c = java.util.Calendar.getInstance().apply { time = it }
+            c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
+        }
+        val low = minutes(minimumDate)
+        val high = minutes(maximumDate)
+        return if (low != null && high != null && low > high) null to null else low to high
+    }
+
+    /** A picked time inside [range]: one outside it becomes the nearer end. */
+    fun clampTime(hour: Int, minute: Int, range: Pair<Int?, Int?>): Pair<Int, Int> {
+        var picked = hour * 60 + minute
+        range.first?.let { if (picked < it) picked = it }
+        range.second?.let { if (picked > it) picked = it }
+        return picked / 60 to picked % 60
+    }
+
     private fun read(text: String, datePickerMode: String, dateFormat: String?, app: Locale, device: Locale): Date? =
         DateFormats.parseValue(text, pattern(datePickerMode))
             ?: dateFormat?.let { DateFormats.parseDisplay(text, it, app, device) }
