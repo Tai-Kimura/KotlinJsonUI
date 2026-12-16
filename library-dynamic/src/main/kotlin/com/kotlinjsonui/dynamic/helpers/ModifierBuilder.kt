@@ -1,5 +1,6 @@
 package com.kotlinjsonui.dynamic.helpers
 
+import com.kotlinjsonui.dynamic.JsonUINumber
 import com.kotlinjsonui.core.DeclaredSpelling
 import android.content.Context
 import androidx.compose.foundation.background
@@ -281,7 +282,7 @@ object ModifierBuilder {
                             // attribute default (no margin).
                             DataBindingContext.resolveNumber(s, data)?.toFloat() ?: 0f
                         } else {
-                            s.toFloatOrNull()
+                            JsonUINumber.parse(s)?.toFloat()
                         }
                     }
                     else -> null
@@ -349,7 +350,7 @@ object ModifierBuilder {
         var widthBoundsApplied = false
         if (widthElement != null) {
             val skipWidth = hasWeight && widthElement.isJsonPrimitive &&
-                    widthElement.asJsonPrimitive.isNumber && widthElement.asFloat == 0f
+                    JsonUINumber.float(widthElement) == 0f
             if (!skipWidth) {
                 if (isFillDimension(widthElement)) {
                     result = applyWidthConstraints(result, json, data)
@@ -372,7 +373,7 @@ object ModifierBuilder {
         var heightBoundsApplied = false
         if (heightElement != null) {
             val skipHeight = hasHeightWeight && heightElement.isJsonPrimitive &&
-                    heightElement.asJsonPrimitive.isNumber && heightElement.asFloat == 0f
+                    JsonUINumber.float(heightElement) == 0f
             if (!skipHeight) {
                 if (isFillDimension(heightElement)) {
                     result = applyHeightConstraints(result, json, data)
@@ -394,7 +395,7 @@ object ModifierBuilder {
         val p = element.asJsonPrimitive
         return when {
             p.isString -> p.asString == "matchParent" || p.asString == "match_parent" ||
-                    (p.asString.toFloatOrNull()?.let { it < 0 } ?: false)
+                    (JsonUINumber.parse(p.asString)?.let { it < 0 } ?: false)
             p.isNumber -> p.asFloat < 0
             else -> false
         }
@@ -454,7 +455,7 @@ object ModifierBuilder {
                         "wrapContent", "wrap_content" ->
                             if (isWidth) modifier.wrapContentWidth() else modifier.wrapContentHeight()
                         else -> {
-                            val v = p.asString.toFloatOrNull()
+                            val v = JsonUINumber.parse(p.asString)?.toFloat()
                             if (v != null) {
                                 if (v < 0) {
                                     if (isWidth) modifier.fillMaxWidth() else modifier.fillMaxHeight()
@@ -573,7 +574,7 @@ object ModifierBuilder {
                     val alphaVal = DataBindingContext.resolveNumber(s, data)?.toFloat() ?: 1f
                     return modifier.alpha(alphaVal.coerceIn(0f, 1f))
                 }
-                p.asString.toFloatOrNull()?.let {
+                JsonUINumber.parse(p.asString)?.toFloat()?.let {
                     return modifier.alpha(it.coerceIn(0f, 1f))
                 }
             }
@@ -1663,7 +1664,7 @@ object ModifierBuilder {
                             val prop = extractBindingProperty(s) ?: return null
                             "data.$prop.dp"
                         } else {
-                            val num = s.toFloatOrNull()
+                            val num = JsonUINumber.parse(s)?.toFloat()
                             if (num != null && num > 0) "${num}.dp" else null
                         }
                     }

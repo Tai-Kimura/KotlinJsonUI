@@ -1,5 +1,6 @@
 package com.kotlinjsonui.dynamic.components
 
+import com.kotlinjsonui.dynamic.JsonUINumber
 import com.kotlinjsonui.core.jsonUITintOrNull
 import com.kotlinjsonui.core.DeclaredSpelling
 import androidx.compose.foundation.layout.Row
@@ -230,7 +231,7 @@ class DynamicSwitchComponent {
                         ?: TypedAttrs.undeclared(json, "text")?.takeIf { it.isJsonPrimitive }?.asString)
                         ?.let { ResourceResolver.resolveTextValue(it, data, context) }
                     ?: ""
-                val fontSize = (labelAttrs?.get("fontSize") as? Number)?.toFloat()
+                val fontSize = JsonUINumber.of(labelAttrs?.get("fontSize"))?.toFloat()
                     ?: TypedAttrs.float(a.fontSize, data)
                 val fontColor = ((labelAttrs?.get("fontColor") as? String)
                     ?: TypedAttrs.rawString(a.fontColor))?.let {

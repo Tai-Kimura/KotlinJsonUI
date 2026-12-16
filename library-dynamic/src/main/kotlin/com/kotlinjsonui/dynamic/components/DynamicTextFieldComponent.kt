@@ -1,5 +1,6 @@
 package com.kotlinjsonui.dynamic.components
 
+import com.kotlinjsonui.dynamic.JsonUINumber
 import com.kotlinjsonui.core.jsonUIFontSize
 import com.kotlinjsonui.core.DeclaredSpelling
 import androidx.compose.foundation.layout.PaddingValues
@@ -101,7 +102,7 @@ class DynamicTextFieldComponent {
             val isEnabled = TypedAttrs.boolean(a.common.enabled, data) ?: true
 
             // Parse max lines ('maxLines' is an undeclared legacy runtime extra)
-            val maxLines = TypedAttrs.undeclared(json, "maxLines")?.asInt ?: 1
+            val maxLines = JsonUINumber.int(TypedAttrs.undeclared(json, "maxLines")) ?: 1
             val singleLine = maxLines == 1
 
             // TextFieldState with data binding sync
@@ -718,7 +719,7 @@ class DynamicTextFieldComponent {
         ): PaddingValues? {
             // paddings (array or single number)
             TypedAttrs.rawKey(json, "paddings")?.let { element ->
-                if (element.isJsonPrimitive && element.asJsonPrimitive.isNumber) {
+                if (JsonUINumber.of(element) != null) {
                     return PaddingValues((ModifierBuilder.dimen(element, data) ?: 0f).dp)
                 }
                 if (element.isJsonArray) {

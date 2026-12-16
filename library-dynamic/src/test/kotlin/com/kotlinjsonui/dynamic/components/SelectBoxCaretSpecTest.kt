@@ -67,10 +67,21 @@ class SelectBoxCaretSpecTest {
 
     @Test
     fun aKeyOfTheWrongTypeIsAbsentNotZero() {
-        val a = attrs("""{"type":"SelectBox","items":["One"],"caretAttributes":{"width":"32","src":"  ","rightMargin":"24"}}""")
+        // A string that is not a plain decimal is not a number (JsonUINumber): "32px", "1e3".
+        val a = attrs("""{"type":"SelectBox","items":["One"],"caretAttributes":{"width":"32px","src":"  ","rightMargin":"1e3"}}""")
         val spec = DynamicSelectBoxComponent.caretSpecOf(a)!!
         assertNull(spec.width)
         assertNull("a blank src is no src", spec.src)
         assertNull("rightMargin is absent: the library's default place", spec.rightMargin)
+    }
+
+    @Test
+    fun aNumberWrittenAsAStringIsTheNumber() {
+        // jui-string-number-attributes-read-as-numbers: "32" is 32, as 32 is.
+        val a = attrs("""{"type":"SelectBox","items":["One"],"caretAttributes":{"width":"32","height":"16","rightMargin":"24"}}""")
+        val spec = DynamicSelectBoxComponent.caretSpecOf(a)!!
+        assertEquals(32, spec.width)
+        assertEquals(16, spec.height)
+        assertEquals(24, spec.rightMargin)
     }
 }

@@ -1,5 +1,6 @@
 package com.kotlinjsonui.dynamic.components
 
+import com.kotlinjsonui.dynamic.JsonUINumber
 import com.kotlinjsonui.core.jsonUIFontSize
 import com.kotlinjsonui.core.DeclaredSpelling
 import androidx.compose.foundation.layout.PaddingValues
@@ -150,7 +151,7 @@ class DynamicTextViewComponent {
 
             // Max lines ('maxLines' is an undeclared legacy runtime extra;
             // default unlimited for TextView)
-            val maxLines = TypedAttrs.undeclared(json, "maxLines")?.asInt ?: Int.MAX_VALUE
+            val maxLines = JsonUINumber.int(TypedAttrs.undeclared(json, "maxLines")) ?: Int.MAX_VALUE
 
             // Keyboard options
             val keyboardOptions = buildKeyboardOptions(a, data)
@@ -410,7 +411,7 @@ class DynamicTextViewComponent {
                         "matchParent", "match_parent" -> modifier.fillMaxWidth()
                         "wrapContent", "wrap_content" -> modifier
                         else -> {
-                            widthElement.asString.toFloatOrNull()?.let {
+                            JsonUINumber.parse(widthElement.asString)?.toFloat()?.let {
                                 modifier.width(it.dp)
                             } ?: modifier.fillMaxWidth()
                         }
@@ -434,9 +435,7 @@ class DynamicTextViewComponent {
             if (isFlexible) {
                 // A declared numeric height is the growth floor when
                 // minHeight is absent (codegen: `minHeight || height || 24`).
-                val declaredHeight = TypedAttrs.rawKey(json, "height")
-                    ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }
-                    ?.asFloat
+                val declaredHeight = JsonUINumber.float(TypedAttrs.rawKey(json, "height"))
                 val minH = TypedAttrs.static(a.common.minHeight)?.toFloat()
                     ?: declaredHeight ?: 24f
                 val maxH = TypedAttrs.static(a.common.maxHeight)?.toFloat()
@@ -459,7 +458,7 @@ class DynamicTextViewComponent {
                         "matchParent", "match_parent" -> modifier.fillMaxHeight()
                         "wrapContent", "wrap_content" -> modifier.wrapContentHeight()
                         else -> {
-                            heightElement.asString.toFloatOrNull()?.let {
+                            JsonUINumber.parse(heightElement.asString)?.toFloat()?.let {
                                 modifier.height(it.dp)
                             } ?: modifier.height(120.dp)
                         }

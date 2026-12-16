@@ -1,5 +1,6 @@
 package com.kotlinjsonui.dynamic.components
 
+import com.kotlinjsonui.dynamic.JsonUINumber
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -112,7 +113,7 @@ class DynamicGradientViewComponent {
             // inspects element shapes raw (see TypedAttrs.rawKey).
             val locations = TypedAttrs.rawKey(effective, "locations")?.takeIf { it.isJsonArray }
                 ?.asJsonArray
-                ?.mapNotNull { it.takeIf { el -> el.isJsonPrimitive && el.asJsonPrimitive.isNumber }?.asFloat }
+                ?.mapNotNull { JsonUINumber.float(it) }
                 ?.takeIf { it.size == colors.size }
 
             // Determine gradient brush based on gradientDirection/orientation/startPoint.

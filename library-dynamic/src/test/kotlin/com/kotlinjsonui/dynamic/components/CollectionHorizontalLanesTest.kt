@@ -89,7 +89,7 @@ class CollectionHorizontalLanesTest {
         assertTrue("renderNonLazyRow not found", start >= 0)
         val end = lines.subList(start + 1, lines.size).indexOfFirst { it.startsWith("private fun ") || it.startsWith("@Composable") }
         val body = lines.subList(start, start + 1 + end)
-        assertTrue(body.joinToString("\n"), body.contains("val lanes = maxOf(1, sectionObj.get(\"columns\")?.asInt ?: defaultColumns)"))
+        assertTrue(body.joinToString("\n"), body.contains("val lanes = maxOf(1, JsonUINumber.int(sectionObj.get(\"columns\")) ?: defaultColumns)"))
         assertTrue(body.joinToString("\n"), body.any { it.startsWith("LaneGrid(lanes = lanes, laneSpacing = laneSpacing, columnSpacing = columnSpacing)") })
         // The call: lanes by columnSpacing (else itemSpacing), the scroll axis by the rule.
         assertTrue(lines.contains("laneSpacing = horizontal.betweenLanes.dp,"))

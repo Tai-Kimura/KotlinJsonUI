@@ -1,5 +1,6 @@
 package com.kotlinjsonui.dynamic.components
 
+import com.kotlinjsonui.dynamic.JsonUINumber
 import com.kotlinjsonui.core.DeclaredSpelling
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LocalContentColor
@@ -147,7 +148,7 @@ class DynamicNetworkImageComponent {
             // Standard order: testTag → margins → size → alpha → shadow → background(clip+border+bg) → clickable → padding
             // Special handling: "size" attribute overrides width/height with square .size(N.dp)
             // ('size' is an undeclared legacy runtime extra)
-            val sizeValue = TypedAttrs.undeclared(json, "size")?.asFloat
+            val sizeValue = JsonUINumber.float(TypedAttrs.undeclared(json, "size"))
             val modifier = if (sizeValue != null) {
                 // Build modifier but skip applySize — we apply square size manually
                 var m: Modifier = Modifier

@@ -1,5 +1,6 @@
 package com.kotlinjsonui.dynamic.components
 
+import com.kotlinjsonui.dynamic.JsonUINumber
 import com.kotlinjsonui.core.DeclaredSpelling
 import com.kotlinjsonui.dynamic.generated.CommonAttributes
 import androidx.compose.foundation.horizontalScroll
@@ -259,7 +260,7 @@ class DynamicCollectionComponent {
             val gridColumns = if (sections != null) {
                 // Collect all unique column counts from sections
                 val sectionColumns = sections.map { sectionJson ->
-                    sectionJson.asJsonObject.get("columns")?.asInt ?: defaultColumns
+                    JsonUINumber.int(sectionJson.asJsonObject.get("columns")) ?: defaultColumns
                 }.distinct()
 
                 // If sections have different column counts, calculate LCM
@@ -300,7 +301,7 @@ class DynamicCollectionComponent {
             // itemSpacing/spacing: uniform spacing (fallback; 'spacing' is an
             // undeclared legacy runtime extra)
             val defaultSpacing = a.itemSpacing?.toFloat()
-                ?: TypedAttrs.undeclared(json, "spacing")?.asFloat
+                ?: JsonUINumber.float(TypedAttrs.undeclared(json, "spacing"))
                 ?: 0f
             val lineSpacing = (a.lineSpacing?.toFloat() ?: defaultSpacing).dp
             val columnSpacing = (a.columnSpacing?.toFloat() ?: defaultSpacing).dp
@@ -344,8 +345,8 @@ class DynamicCollectionComponent {
 
             // Get cell height/width if specified ('cellHeight'/'cellWidth' are
             // undeclared legacy runtime extras)
-            val cellHeight = TypedAttrs.undeclared(json, "cellHeight")?.asFloat?.dp
-            val cellWidth = TypedAttrs.undeclared(json, "cellWidth")?.asFloat?.dp
+            val cellHeight = JsonUINumber.float(TypedAttrs.undeclared(json, "cellHeight"))?.dp
+            val cellWidth = JsonUINumber.float(TypedAttrs.undeclared(json, "cellWidth"))?.dp
 
             // No node-level `cell` template: it is not declared for Collection
             // (the validators warn it as unknown) and no codegen draws it, so
@@ -1672,7 +1673,7 @@ class DynamicCollectionComponent {
                         fun cellNameOf(s: Int): String? = sectionObjs.getOrNull(s)?.let { sectionViewName(it, "cell") }
                         val gridRows = nonLazyGridRows(
                             cellCounts = sectionObjs.indices.map { collectionDataSource.sections.getOrNull(it)?.cells?.data?.size ?: 0 },
-                            sectionColumns = sectionObjs.map { it.get("columns")?.asInt ?: defaultColumns },
+                            sectionColumns = sectionObjs.map { JsonUINumber.int(it.get("columns")) ?: defaultColumns },
                             oneGrid = oneGridForAllSections
                         )
                         // A cell's place among the drawn cells (drawnCells), for scrollTo.
@@ -1947,7 +1948,7 @@ class DynamicCollectionComponent {
                             // LazyHorizontalGrid draws them. This route drew one
                             // Row whatever `columns` said. Each section is a
                             // block of its own, so it starts a new column.
-                            val lanes = maxOf(1, sectionObj.get("columns")?.asInt ?: defaultColumns)
+                            val lanes = maxOf(1, JsonUINumber.int(sectionObj.get("columns")) ?: defaultColumns)
                             collectionDataSource.sections.getOrNull(sectionIndex)?.let { section ->
                                 section.cells?.let { cellData ->
                                     if (lanes > 1) {
@@ -2100,7 +2101,7 @@ class DynamicCollectionComponent {
                         val cellViewName = sectionViewName(sectionObj, "cell")
                         val headerViewName = sectionViewName(sectionObj, "header")
                         val footerViewName = sectionViewName(sectionObj, "footer")
-                        val sectionColumns = sectionObj.get("columns")?.asInt ?: defaultColumns
+                        val sectionColumns = JsonUINumber.int(sectionObj.get("columns")) ?: defaultColumns
 
                         // Calculate span for items in this section
                         val itemSpan = gridColumns / sectionColumns
@@ -2449,7 +2450,7 @@ class DynamicCollectionComponent {
                 val section = collectionDataSource.sections.getOrNull(sectionIndex)
                 SectionShape(
                     cells = section?.cells?.data?.size ?: 0,
-                    itemSpan = gridColumns / (obj.get("columns")?.asInt ?: defaultColumns),
+                    itemSpan = gridColumns / (JsonUINumber.int(obj.get("columns")) ?: defaultColumns),
                     header = obj.get("header") != null && section?.header != null,
                     footer = obj.get("footer") != null && section?.footer != null,
                     rowColumns = rowColumns[sectionIndex] ?: 0
@@ -2900,7 +2901,7 @@ class DynamicCollectionComponent {
             val out = mutableMapOf<Int, Int>()
             sections.forEachIndexed { index, element ->
                 val obj = element as? JsonObject ?: return@forEachIndexed
-                val columns = obj.get("columns")?.asInt ?: defaultColumns
+                val columns = JsonUINumber.int(obj.get("columns")) ?: defaultColumns
                 val root = cellRootOf(sectionViewName(obj, "cell") ?: cellClassName)
                 if (columns > 1 && GridRowHeight.equalizes(listOf(root))) out[index] = columns
             }
@@ -3074,12 +3075,12 @@ class DynamicCollectionComponent {
                 val values: List<Float>? = when {
                     element.isJsonPrimitive && element.asJsonPrimitive.isNumber -> listOf(element.asFloat)
                     element.isJsonPrimitive && element.asJsonPrimitive.isString ->
-                        element.asString.split(Regex("[|\\s,]+")).filter { it.isNotEmpty() }.mapNotNull { it.toFloatOrNull() }
+                        element.asString.split(Regex("[|\\s,]+")).filter { it.isNotEmpty() }.mapNotNull { JsonUINumber.parse(it)?.toFloat() }
                     // A number, a number written as a string, or a binding;
                     // anything else is no value this reader takes.
                     element.isJsonArray -> element.asJsonArray.map { item ->
-                        val raw = if (item.isJsonPrimitive) item.asString else null
-                        raw?.toFloatOrNull()
+                        val raw = if (item.isJsonPrimitive && item.asJsonPrimitive.isString) item.asString else null
+                        JsonUINumber.float(item)
                             ?: raw?.takeIf { it.startsWith("@{") && it.endsWith("}") }?.let { DataBindingContext.resolveNumber(it, data)?.toFloat() ?: 0f }
                             ?: return@forEach
                     }

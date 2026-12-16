@@ -1,5 +1,6 @@
 package com.kotlinjsonui.dynamic.components
 
+import com.kotlinjsonui.dynamic.JsonUINumber
 import com.kotlinjsonui.dynamic.processDataBinding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -397,6 +398,8 @@ class DynamicConstraintLayoutComponent {
                                         "matchConstraint", "0dp" -> width = Dimension.fillToConstraints
                                         "wrapContent", "wrap_content" -> width = Dimension.wrapContent
                                         "matchParent", "match_parent" -> width = Dimension.matchParent
+                                        // A numeric string is the number (JsonUINumber); it was dropped.
+                                        else -> JsonUINumber.parse(primitive.asString)?.let { width = Dimension.value(it.toFloat().dp) }
                                     }
                                 }
                                 primitive.isNumber -> {
@@ -420,6 +423,8 @@ class DynamicConstraintLayoutComponent {
                                         "matchConstraint", "0dp" -> height = Dimension.fillToConstraints
                                         "wrapContent", "wrap_content" -> height = Dimension.wrapContent
                                         "matchParent", "match_parent" -> height = Dimension.matchParent
+                                        // A numeric string is the number (JsonUINumber); it was dropped.
+                                        else -> JsonUINumber.parse(primitive.asString)?.let { height = Dimension.value(it.toFloat().dp) }
                                     }
                                 }
                                 primitive.isNumber -> {

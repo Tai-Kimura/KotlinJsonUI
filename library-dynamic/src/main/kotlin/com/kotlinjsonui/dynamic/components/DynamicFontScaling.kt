@@ -1,5 +1,6 @@
 package com.kotlinjsonui.dynamic.components
 
+import com.kotlinjsonui.dynamic.JsonUINumber
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.unit.TextUnit
@@ -12,7 +13,7 @@ internal fun JsonObject.fontScalingAttr(): Boolean? =
 
 /** The component's `maxFontScale` (a literal number), or null: the app default (FontScaling). */
 internal fun JsonObject.maxFontScaleAttr(): Float? =
-    get("maxFontScale")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asFloat
+    JsonUINumber.float(get("maxFontScale"))
 
 /**
  * [size] (a declared size, or a line height derived from it, as sp) drawn by the component's own fontScaling /

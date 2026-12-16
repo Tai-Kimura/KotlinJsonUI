@@ -1,5 +1,6 @@
 package com.kotlinjsonui.dynamic.components
 
+import com.kotlinjsonui.dynamic.JsonUINumber
 import com.kotlinjsonui.components.LabelLineHeight
 import com.kotlinjsonui.core.DeclaredSpelling
 import androidx.compose.foundation.Image
@@ -185,7 +186,7 @@ class DynamicIconLabelComponent {
             // and the ios dynamic converter; 8f was a KJUI-only deviation,
             // 32 parity re-measure).
             val spacing = a.iconMargin?.toFloat()
-                ?: TypedAttrs.undeclared(json, "spacing")?.asFloat ?: 5f
+                ?: JsonUINumber.float(TypedAttrs.undeclared(json, "spacing")) ?: 5f
 
             // Build icon composable content ('contentDescription' is an
             // undeclared legacy runtime extra)

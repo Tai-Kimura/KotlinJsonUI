@@ -1,5 +1,6 @@
 package com.kotlinjsonui.dynamic.components
 
+import com.kotlinjsonui.dynamic.JsonUINumber
 import com.kotlinjsonui.core.jsonUIFontSize
 import com.kotlinjsonui.core.DeclaredSpelling
 import android.content.Context
@@ -251,7 +252,7 @@ class DynamicTextComponent {
             val overflow = overflowOf(a, lines)
 
             // Build style (shadow, lineHeight)
-            val overrideLineHeightMultiple = (hl?.get("lineHeightMultiple") as? Number)?.toFloat()
+            val overrideLineHeightMultiple = JsonUINumber.of(hl?.get("lineHeightMultiple"))?.toFloat()
             val style = buildTextStyle(
                 a, data, fontSize,
                 overrideLineHeightMultiple = overrideLineHeightMultiple,
@@ -367,7 +368,7 @@ class DynamicTextComponent {
          * kjui-label-underline-dropped-with-partial-attributes).
          */
         internal fun lineFontSize(styleBag: Map<String, Any?>?, declared: Float?): Float? =
-            (styleBag?.get("fontSize") as? Number)?.toFloat() ?: declared
+            JsonUINumber.of(styleBag?.get("fontSize"))?.toFloat() ?: declared
 
         /**
          * Whether a Label draws a line of its own rather than the theme's: it declares a font size (its line is size x
@@ -433,7 +434,7 @@ class DynamicTextComponent {
                 ColorParser.parseColorStringWithBinding(TypedAttrs.rawString(a.disabledFontColor), data, context) ?: enabledColor
             } else enabledColor
             fontColor?.let { if (it != style.color) style = style.copy(color = it) }
-            (hl?.get("fontSize") as? Number)?.toFloat()?.let { size ->
+            JsonUINumber.of(hl?.get("fontSize"))?.toFloat()?.let { size ->
                 style = style.copy(fontSize = json.fontSized(size.sp), letterSpacing = json.letterSpaced())
             }
             (hl?.get("font") as? String)?.let { hlFont ->
@@ -464,7 +465,7 @@ class DynamicTextComponent {
             } else null
 
             // its own line height (lineHeightMultiple / lineSpacing) and shadow; with neither, the theme's as before
-            val ownMultiple = (hl?.get("lineHeightMultiple") as? Number)?.toFloat()
+            val ownMultiple = JsonUINumber.of(hl?.get("lineHeightMultiple"))?.toFloat()
             // the size its lines are reckoned from: the highlight's (or the hint's) while in force, as the plain Label
             val fontSize = lineFontSize(hl, TypedAttrs.float(a.fontSize, data))
             val ownLine = hasOwnLine(fontSize, ownMultiple ?: TypedAttrs.float(a.lineHeightMultiple, data), TypedAttrs.float(a.lineSpacing, data))
@@ -777,7 +778,7 @@ class DynamicTextComponent {
 
         /** The object face's underline-only `lineOffset` (UIKit baselineOffset). */
         internal fun decorationLineOffset(face: Any?): Float? =
-            ((face as? Map<*, *>)?.takeIf { drawsLine(it) }?.get("lineOffset") as? Number)?.toFloat()
+            JsonUINumber.of((face as? Map<*, *>)?.takeIf { drawsLine(it) }?.get("lineOffset"))?.toFloat()
 
         private fun resolveTextDecoration(
             a: LabelAttributes,

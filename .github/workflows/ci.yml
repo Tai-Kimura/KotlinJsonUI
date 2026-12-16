@@ -148,6 +148,9 @@ jobs:
                "shared/core/tap_accessibility_vectors.json"),
               ("library-dynamic/src/test/resources/string_default_vectors.json",
                "shared/core/string_default_vectors.json"),
+              # A number written as a string (JsonUINumberVectorsTest).
+              ("library-dynamic/src/test/resources/numeric_string_vectors.json",
+               "shared/core/numeric_string_vectors.json"),
               ("library-dynamic/src/test/resources/layout_path_vectors.json",
                "shared/core/layout_path_vectors.json"),
               ("library-dynamic/src/test/resources/bind_fold_vectors.json",

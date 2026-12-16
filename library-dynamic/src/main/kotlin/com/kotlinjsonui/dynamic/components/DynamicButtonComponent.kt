@@ -1,5 +1,6 @@
 package com.kotlinjsonui.dynamic.components
 
+import com.kotlinjsonui.dynamic.JsonUINumber
 import com.kotlinjsonui.core.DeclaredSpelling
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -429,7 +430,7 @@ class DynamicButtonComponent {
         ): PaddingValues {
             // paddings (array or single number)
             TypedAttrs.rawKey(json, "paddings")?.let { element ->
-                if (element.isJsonPrimitive && element.asJsonPrimitive.isNumber) {
+                if (JsonUINumber.of(element) != null) {
                     return PaddingValues((ModifierBuilder.dimen(element, data) ?: 0f).dp)
                 }
                 if (element.isJsonArray) {
@@ -439,7 +440,7 @@ class DynamicButtonComponent {
 
             // padding (single value or array)
             TypedAttrs.rawKey(json, "padding")?.let { element ->
-                if (element.isJsonPrimitive && element.asJsonPrimitive.isNumber) {
+                if (JsonUINumber.of(element) != null) {
                     return PaddingValues((ModifierBuilder.dimen(element, data) ?: 0f).dp)
                 }
                 if (element.isJsonArray) {

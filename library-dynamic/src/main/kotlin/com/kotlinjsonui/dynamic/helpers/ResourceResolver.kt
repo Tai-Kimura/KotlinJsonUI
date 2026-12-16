@@ -1,5 +1,6 @@
 package com.kotlinjsonui.dynamic.helpers
 
+import com.kotlinjsonui.dynamic.JsonUINumber
 import android.content.Context
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -242,7 +243,9 @@ object ResourceResolver {
                     // default, number-or-numeric-string coercion.
                     return DataBindingContext.resolveNumber(s, data)?.toFloat() ?: default
                 }
-                return s.toFloatOrNull() ?: default
+                // A plain decimal only (JsonUINumber): "1e3", "NaN", " 2 " are
+                // not numbers; they read as the attribute being absent.
+                return JsonUINumber.parse(s)?.toFloat() ?: default
             }
         }
         return default
@@ -384,7 +387,8 @@ object ResourceResolver {
 
     /** A nested bag's key as Double, or null when absent or another type. */
     fun nestedNumber(bag: Map<String, Any?>?, key: String): Double? =
-        (bag?.get(key) as? Number)?.toDouble()
+        // A number, or a string JsonUINumber reads ("1.5"); it took a Number only.
+        JsonUINumber.of(bag?.get(key))
 
     /**
      * The app's font for a Dynamic text, whatever the component declares (the requester's P1, ticket

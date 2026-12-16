@@ -1,5 +1,6 @@
 package com.kotlinjsonui.dynamic.components
 
+import com.kotlinjsonui.dynamic.JsonUINumber
 import com.kotlinjsonui.dynamic.generated.CommonAttributes
 import com.kotlinjsonui.core.DeclaredSpelling
 import android.content.Context
@@ -535,7 +536,7 @@ class DynamicContainerComponent {
 
         private fun isNumericSize(e: com.google.gson.JsonElement?): Boolean =
             e != null && e.isJsonPrimitive && (e.asJsonPrimitive.isNumber ||
-                (e.asJsonPrimitive.isString && (e.asString.toFloatOrNull() ?: -1f) >= 0f))
+                (e.asJsonPrimitive.isString && (JsonUINumber.parse(e.asString) ?: -1.0) >= 0.0))
 
         /** The cross-axis alignment a Column / Row gives its children, and the main-axis bias of its gravity. */
         internal data class OverflowPlacement<A>(val crossAlignment: A, val mainBias: Float)
