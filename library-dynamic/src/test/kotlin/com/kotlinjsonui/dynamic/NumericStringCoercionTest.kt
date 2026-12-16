@@ -36,7 +36,13 @@ class NumericStringCoercionTest {
     @Test
     fun aNumericStringIsANumber() {
         assertEquals(16.0, AttrCoerce.number("16")!!, 0.0)
-        assertEquals(-2.5, AttrCoerce.number(" -2.5 ")!!, 0.0)
+        assertEquals(-2.5, AttrCoerce.number("-2.5")!!, 0.0)
+    }
+
+    @Test
+    fun onlyAPlainDecimalIsANumber() {
+        // JsonUINumber's one pattern: spaces, exponent, NaN, a leading dot and a suffix are not numbers.
+        listOf(" -2.5 ", "1e3", "NaN", ".5", "1.5f").forEach { assertNull(it, AttrCoerce.number(it)) }
     }
 
     @Test
