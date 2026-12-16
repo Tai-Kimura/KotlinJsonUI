@@ -36,7 +36,7 @@ fun SimpleDateSelectBox(
     borderColor: Color = Color(0xFFCCCCCC),
     textColor: Color = Color.Black,
     hintColor: Color = Color(0xFF999999),
-    cornerRadius: Int = 8
+    cornerRadius: Number = 8
 ) {
     val context = LocalContext.current
     val calendar = remember { Calendar.getInstance() }
@@ -79,11 +79,11 @@ fun SimpleDateSelectBox(
             .border(
                 width = 1.dp,
                 color = if (enabled) borderColor else borderColor.copy(alpha = 0.38f),
-                shape = RoundedCornerShape(cornerRadius.dp)
+                shape = RoundedCornerShape(cornerRadius.toFloat().dp)
             )
             .background(
                 color = backgroundColor,
-                shape = RoundedCornerShape(cornerRadius.dp)
+                shape = RoundedCornerShape(cornerRadius.toFloat().dp)
             )
     ) {
         Row(

@@ -72,7 +72,8 @@ import androidx.compose.ui.platform.LocalContext
  * Pure — the drawable and the colours are resolved by the composable,
  * because `painterResource` needs a composition and hex parsing needs
  * Android. Numbers arrive as Double through the attr map and are dp
- * integers on the library surface (`cornerRadius` is the precedent).
+ * integers on the caret's surface. (`cornerRadius` and `fontSize` were
+ * integers too until 2.68.0; they take a Number now, so 1.5 stays 1.5.)
  * A key of the wrong type is read as absent, not as zero.
  */
 internal data class SelectBoxCaretSpec(
@@ -464,7 +465,7 @@ class DynamicSelectBoxComponent {
                 TypedAttrs.rawString(a.hintColor), data, context
             ) ?: Color(0xFF999999)
 
-            val cornerRadius = TypedAttrs.int(a.common.cornerRadius, data) ?: 8
+            val cornerRadius = TypedAttrs.float(a.common.cornerRadius, data) ?: 8f
 
             // Font styling
             val fontSize = labelNumber(a, "fontSize")?.toFloat()
@@ -533,7 +534,7 @@ class DynamicSelectBoxComponent {
                 // fontSize/fontWeight were parsed but never forwarded — the
                 // library SelectBox has carried both params all along (33
                 // cross-effect: android rendered default size/weight).
-                fontSize = fontSize?.toInt() ?: 16,
+                fontSize = fontSize ?: 16f,
                 fontWeight = fontWeight,
                 // Through the app's fontProvider whatever the box declares (P1); a null slot draws fontSize /
                 // fontWeight as before.
@@ -636,7 +637,7 @@ class DynamicSelectBoxComponent {
                 TypedAttrs.rawString(a.hintColor), data, context
             ) ?: Color(0xFF999999)
 
-            val cornerRadius = TypedAttrs.int(a.common.cornerRadius, data) ?: 8
+            val cornerRadius = TypedAttrs.float(a.common.cornerRadius, data) ?: 8f
 
             // Handle value change
             val viewId = LayoutPath.viewId(json)

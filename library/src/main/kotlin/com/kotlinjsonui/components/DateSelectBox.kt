@@ -66,8 +66,8 @@ fun DateSelectBox(
     borderColor: Color = Color(0xFFCCCCCC),
     textColor: Color = Color.Black,
     hintColor: Color = Color(0xFF999999),
-    cornerRadius: Int = 8,
-    fontSize: Int = 16,
+    cornerRadius: Number = 8,
+    fontSize: Number = 16,
     fontWeight: FontWeight = FontWeight.Normal,
     /**
      * The app's font for the text (Configuration.Font.resolve of the component's FontSpec): its family, weight,
@@ -174,11 +174,11 @@ fun DateSelectBox(
             .border(
                 width = 1.dp,
                 color = if (enabled) borderColor else borderColor.copy(alpha = 0.38f),
-                shape = RoundedCornerShape(cornerRadius.dp)
+                shape = RoundedCornerShape(cornerRadius.toFloat().dp)
             )
             .background(
                 color = backgroundColor,
-                shape = RoundedCornerShape(cornerRadius.dp)
+                shape = RoundedCornerShape(cornerRadius.toFloat().dp)
             )
     ) {
         // As SelectBox: text, 8 dp, the arrow's box (a chevron, as the three faces draw a select's arrow;
@@ -198,11 +198,11 @@ fun DateSelectBox(
             Text(
                 text = if (displayText.isNotEmpty()) displayText else (placeholder ?: ""),
                 color = if (displayText.isNotEmpty()) textColor else hintColor,
-                fontSize = jsonUIFontSize(resolvedFont?.size ?: fontSize.sp, fontScaling, maxFontScale),
+                fontSize = jsonUIFontSize(resolvedFont?.size ?: fontSize.toFloat().sp, fontScaling, maxFontScale),
                 fontFamily = resolvedFont?.family,
                 fontStyle = resolvedFont?.style,
                 letterSpacing = jsonUILetterSpacing(fontScaling, maxFontScale),
-                lineHeight = jsonUILineHeight(jsonUIFontSize(resolvedFont?.size ?: fontSize.sp, fontScaling, maxFontScale), fontScaling, maxFontScale),
+                lineHeight = jsonUILineHeight(jsonUIFontSize(resolvedFont?.size ?: fontSize.toFloat().sp, fontScaling, maxFontScale), fontScaling, maxFontScale),
                 fontWeight = resolvedFont?.weight ?: fontWeight,
                 modifier = Modifier.weight(1f)
             )
