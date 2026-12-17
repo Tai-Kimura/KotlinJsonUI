@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
+import androidx.compose.ui.input.pointer.isOutOfBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -1073,6 +1074,15 @@ object ModifierBuilder {
      * outlives the long-press timeout the handler fires and the remaining
      * events are consumed so the inner onClick does not also fire.
      *
+     * The wait is cancelled — no long press — by the rules detectTapGestures
+     * and combinedClickable keep: the finger that went down lifts or goes
+     * away, moves past the touch slop from where it went down, leaves the
+     * node, or the event is consumed by someone else (read in the Final pass:
+     * a scrolling parent consumes in the Main pass, after Initial). Without
+     * them a slow scroll over the node fired the press on time alone and the
+     * consume that follows stopped the scroll (ticket
+     * kjui-long-press-fires-during-scroll).
+     *
      * `data` participates in the pointerInput keys: when the handler map is
      * replaced (state-driven hosts rebuild it per recomposition) the gesture
      * coroutine restarts and captures the fresh closures.
@@ -1090,13 +1100,17 @@ object ModifierBuilder {
         val viewId = LayoutPath.viewId(json)
         return modifier.pointerInput(handler, data) {
             awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 val longPressed = try {
                     withTimeout(viewConfiguration.longPressTimeoutMillis) {
-                        var event: PointerEvent
-                        do {
-                            event = awaitPointerEvent(PointerEventPass.Initial)
-                        } while (event.changes.any { it.pressed })
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                            if (change.isOutOfBounds(size, extendedTouchPadding)) break
+                            if (awaitPointerEvent(PointerEventPass.Final).changes.any { it.isConsumed }) break
+                        }
                     }
                     false
                 } catch (_: PointerEventTimeoutCancellationException) {

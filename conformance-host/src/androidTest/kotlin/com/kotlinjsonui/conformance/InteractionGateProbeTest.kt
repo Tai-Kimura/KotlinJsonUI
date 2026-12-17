@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
+import androidx.compose.ui.input.pointer.isOutOfBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -261,13 +262,17 @@ class InteractionGateProbeTest {
                         .background(Color(android.graphics.Color.parseColor("#3366CC")))
                         .pointerInput(data) {
                             awaitEachGesture {
-                                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                                 val longPressed = try {
                                     withTimeout(viewConfiguration.longPressTimeoutMillis) {
-                                        var event: PointerEvent
-                                        do {
-                                            event = awaitPointerEvent(PointerEventPass.Initial)
-                                        } while (event.changes.any { it.pressed })
+                                        while (true) {
+                                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                            if (!change.pressed) break
+                                            if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                                            if (change.isOutOfBounds(size, extendedTouchPadding)) break
+                                            if (awaitPointerEvent(PointerEventPass.Final).changes.any { it.isConsumed }) break
+                                        }
                                     }
                                     false
                                 } catch (_: PointerEventTimeoutCancellationException) {
@@ -310,13 +315,17 @@ class InteractionGateProbeTest {
                         .background(Color(android.graphics.Color.parseColor("#3366CC")))
                         .pointerInput(data) {
                             awaitEachGesture {
-                                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                                 val longPressed = try {
                                     withTimeout(viewConfiguration.longPressTimeoutMillis) {
-                                        var event: PointerEvent
-                                        do {
-                                            event = awaitPointerEvent(PointerEventPass.Initial)
-                                        } while (event.changes.any { it.pressed })
+                                        while (true) {
+                                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                            if (!change.pressed) break
+                                            if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                                            if (change.isOutOfBounds(size, extendedTouchPadding)) break
+                                            if (awaitPointerEvent(PointerEventPass.Final).changes.any { it.isConsumed }) break
+                                        }
                                     }
                                     false
                                 } catch (_: PointerEventTimeoutCancellationException) {
@@ -606,13 +615,17 @@ class InteractionGateProbeTest {
                         .background(Color(android.graphics.Color.parseColor("#3366CC")))
                         .pointerInput(data) {
                             awaitEachGesture {
-                                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                                 val longPressed = try {
                                     withTimeout(viewConfiguration.longPressTimeoutMillis) {
-                                        var event: PointerEvent
-                                        do {
-                                            event = awaitPointerEvent(PointerEventPass.Initial)
-                                        } while (event.changes.any { it.pressed })
+                                        while (true) {
+                                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                            if (!change.pressed) break
+                                            if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                                            if (change.isOutOfBounds(size, extendedTouchPadding)) break
+                                            if (awaitPointerEvent(PointerEventPass.Final).changes.any { it.isConsumed }) break
+                                        }
                                     }
                                     false
                                 } catch (_: PointerEventTimeoutCancellationException) {
@@ -699,13 +712,17 @@ class InteractionGateProbeTest {
                         .background(Color(android.graphics.Color.parseColor("#3366CC")))
                         .pointerInput(data) {
                             awaitEachGesture {
-                                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                                 val longPressed = try {
                                     withTimeout(viewConfiguration.longPressTimeoutMillis) {
-                                        var event: PointerEvent
-                                        do {
-                                            event = awaitPointerEvent(PointerEventPass.Initial)
-                                        } while (event.changes.any { it.pressed })
+                                        while (true) {
+                                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                            if (!change.pressed) break
+                                            if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                                            if (change.isOutOfBounds(size, extendedTouchPadding)) break
+                                            if (awaitPointerEvent(PointerEventPass.Final).changes.any { it.isConsumed }) break
+                                        }
                                     }
                                     false
                                 } catch (_: PointerEventTimeoutCancellationException) {
