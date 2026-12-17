@@ -89,10 +89,10 @@ class LongPressScrollProbeTest {
     private fun CodegenHold(data: CodegenData) {
         Box(
             modifier = Modifier
-                .testTag("lpCgHold")
-                .semantics { testTagsAsResourceId = true }
                 .requiredWidth(300.dp)
                 .requiredHeight(120.dp)
+                .testTag("lpCgHold")
+                .semantics { testTagsAsResourceId = true }
                 .background(Color(android.graphics.Color.parseColor("#3366CC")))
                 .pointerInput(data) {
                     awaitEachGesture {
@@ -130,10 +130,10 @@ class LongPressScrollProbeTest {
     private fun CodegenEdge(data: CodegenData) {
         Box(
             modifier = Modifier
-                .testTag("lpCgEdge")
-                .semantics { testTagsAsResourceId = true }
                 .requiredWidth(120.dp)
                 .requiredHeight(120.dp)
+                .testTag("lpCgEdge")
+                .semantics { testTagsAsResourceId = true }
                 .background(Color(android.graphics.Color.parseColor("#3366CC")))
                 .pointerInput(data) {
                     awaitEachGesture {
