@@ -221,6 +221,9 @@ dependencies {
     // TimeWheelPickerTest: the date / time wheels composed on the JVM (Robolectric, compose ui-test).
     testImplementation(platform("androidx.compose:compose-bom:2026.11.01"))
     testImplementation("androidx.compose.ui:ui-test-junit4")
+    // ComponentActivity for createComposeRule in every unit-test variant (release too, where the debug-only
+    // ui-test-manifest below is not on the classpath).
+    testImplementation("androidx.compose.ui:ui-test-manifest")
     testImplementation("org.robolectric:robolectric:4.18.1")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
