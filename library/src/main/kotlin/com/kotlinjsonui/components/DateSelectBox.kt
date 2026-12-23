@@ -1025,15 +1025,18 @@ fun NumberPicker(
             // Report only when a scroll the user started (a drag, and its fling) has stopped: opening on the
             // value is not the user's and reports nothing. The value is the row nearest the middle of the wheel,
             // read from the rows' positions (the row the fling snapped to), so either end can be reached.
+            // Set by the user's first drag or tap; opening on the value sets nothing.
+            val byUser = remember { BooleanArray(1) }
+            val scope = rememberCoroutineScope()
             LaunchedEffect(listState) {
-                var byUser = false
                 launch {
-                    listState.interactionSource.interactions.collect { if (it is DragInteraction.Start) byUser = true }
+                    listState.interactionSource.interactions.collect { if (it is DragInteraction.Start) byUser[0] = true }
                 }
-                // Every stop after the user's first drag reports (a drag and its fling can stop in between; the
+                // A tapped row scrolls to the middle and is reported here, at the stop, as a drag's row is.
+                // Every stop after the user's first drag or tap reports (a drag and its fling can stop in between; the
                 // last report is the row the fling snapped to). Before any drag nothing is reported.
                 snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
-                    if (scrolling || !byUser) return@collect
+                    if (scrolling || !byUser[0]) return@collect
                     val nearest = pickerCenterRow(listState.layoutInfo, latestRange.size) ?: return@collect
                     // No scroll from here: the snap fling places the row, and a scroll started in this collector
                     // would be cancelled by the user's next drag and end the collector with it.
@@ -1061,8 +1064,11 @@ fun NumberPicker(
                                 if (testTagPrefix != null) Modifier.testTag("${testTagPrefix}_$item")
                                 else Modifier
                             )
+                            // A tap moves the row between the two lines; the stop reports it (above), so the value
+                            // is given once and always for the row in the middle.
                             .clickable {
-                                onValueChange(item)
+                                byUser[0] = true
+                                scope.launch { listState.animateScrollToItem(index) }
                             },
                         contentAlignment = Alignment.Center
                     ) {
