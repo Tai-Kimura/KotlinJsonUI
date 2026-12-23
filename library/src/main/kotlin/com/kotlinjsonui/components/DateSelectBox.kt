@@ -15,6 +15,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.lazy.LazyListItemInfo
+import androidx.compose.foundation.lazy.LazyListLayoutInfo
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.ui.res.painterResource
@@ -169,6 +174,13 @@ fun DateSelectBox(
         modifier = modifier
             .fillMaxWidth()
             .clickable(enabled = enabled) { 
+                // The sheet opens on the bound value: what the wheels held when the sheet was
+                // cancelled (or dismissed) last time is not kept.
+                if (value.isNotEmpty()) {
+                    readValue(value)?.let { calendar.time = it }
+                } else {
+                    calendar.timeInMillis = System.currentTimeMillis()
+                }
                 showBottomSheet = true
             }
             .border(
@@ -855,11 +867,15 @@ fun TimeWheelPicker(
     textColor: Color = Configuration.DatePicker.defaultSheetTextColor,
     enableTestTags: Boolean = true
 ) {
-    var selectedHour by remember { mutableStateOf(selectedTime.get(Calendar.HOUR_OF_DAY)) }
-    var selectedMinute by remember { mutableStateOf(selectedTime.get(Calendar.MINUTE)) }
-
     val hours = (0..23).toList()
-    val minutes = (0..59 step minuteInterval).toList()
+    val minutes = (0..59 step minuteInterval.coerceAtLeast(1)).toList()
+
+    var selectedHour by remember { mutableStateOf(selectedTime.get(Calendar.HOUR_OF_DAY)) }
+    // A minute between the interval's steps opens on the nearest step (as UIDatePicker does);
+    // nothing is reported until the user moves a wheel.
+    var selectedMinute by remember {
+        mutableStateOf(selectedTime.get(Calendar.MINUTE).let { m -> minutes.minByOrNull { kotlin.math.abs(it - m) } ?: m })
+    }
 
     Row(
         modifier = modifier,
@@ -945,6 +961,17 @@ fun DateTimeWheelPicker(
     }
 }
 
+/** A wheel's box and each row's height: the selected row lies between the two lines, PICKER_ROW apart. */
+internal val PICKER_BOX = 150.dp
+internal val PICKER_ROW = 40.dp
+
+/** The row (index into the wheel's values) whose middle is nearest the middle of the wheel. */
+internal fun pickerCenterRow(info: LazyListLayoutInfo, count: Int): LazyListItemInfo? {
+    val center = (info.viewportStartOffset + info.viewportEndOffset) / 2
+    return info.visibleItemsInfo.filter { it.index in 0 until count }
+        .minByOrNull { kotlin.math.abs(it.offset + it.size / 2 - center) }
+}
+
 /**
  * Simple number picker component with scrollable list
  */
@@ -973,32 +1000,35 @@ fun NumberPicker(
         
         Box(
             modifier = Modifier
-                .height(150.dp)
+                .height(PICKER_BOX)
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp),
             contentAlignment = Alignment.Center
         ) {
-            // Use LazyColumn for scrollable list
-            val listState = rememberLazyListState()
+            // Use LazyColumn for scrollable list. Every row is PICKER_ROW tall and the list is padded by half the
+            // box less half a row, so a row whose top is at the list's top (firstVisibleItemScrollOffset 0) sits
+            // between the two lines; range[i] is item i.
+            val listState = rememberLazyListState(initialFirstVisibleItemIndex = range.indexOf(value).coerceAtLeast(0))
             val currentIndex = range.indexOf(value)
-            
-            // Scroll to the selected item on first composition
-            LaunchedEffect(Unit) {
-                if (currentIndex >= 0) {
-                    listState.scrollToItem(
-                        index = currentIndex,
-                        scrollOffset = -50 // Center the item
-                    )
+            val latestOnValueChange by rememberUpdatedState(onValueChange)
+            val latestRange by rememberUpdatedState(range)
+
+            // Report only when a scroll the user started (a drag, and its fling) has stopped: opening on the
+            // value is not the user's and reports nothing. The value is the row nearest the middle of the wheel,
+            // read from the rows' positions (the row the fling snapped to), so either end can be reached.
+            LaunchedEffect(listState) {
+                var byUser = false
+                launch {
+                    listState.interactionSource.interactions.collect { if (it is DragInteraction.Start) byUser = true }
                 }
-            }
-            
-            // Detect when scrolling stops and snap to nearest item
-            LaunchedEffect(listState.isScrollInProgress) {
-                if (!listState.isScrollInProgress) {
-                    val centerIndex = listState.firstVisibleItemIndex + 1
-                    if (centerIndex in range.indices) {
-                        onValueChange(range[centerIndex])
-                    }
+                // Every stop after the user's first drag reports (a drag and its fling can stop in between; the
+                // last report is the row the fling snapped to). Before any drag nothing is reported.
+                snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
+                    if (scrolling || !byUser) return@collect
+                    val nearest = pickerCenterRow(listState.layoutInfo, latestRange.size) ?: return@collect
+                    // No scroll from here: the snap fling places the row, and a scroll started in this collector
+                    // would be cancelled by the user's next drag and end the collector with it.
+                    latestOnValueChange(latestRange[nearest.index])
                 }
             }
             
@@ -1007,49 +1037,47 @@ fun NumberPicker(
                 modifier = Modifier
                     .fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                contentPadding = PaddingValues(vertical = (PICKER_BOX - PICKER_ROW) / 2),
+                // A fling ends with one row between the two lines.
+                flingBehavior = rememberSnapFlingBehavior(listState, SnapPosition.Center)
             ) {
-                // Add padding items at the start
-                item { 
-                    Spacer(modifier = Modifier.height(50.dp))
-                }
-                
                 itemsIndexed(range) { index, item ->
                     val isSelected = item == value
                     val distance = kotlin.math.abs(index - currentIndex)
-                    Text(
-                        text = labels?.getOrNull(index) ?: item.toString().padStart(2, '0'),
-                        style = when {
-                            isSelected -> MaterialTheme.typography.headlineMedium
-                            distance == 1 -> MaterialTheme.typography.titleMedium
-                            else -> MaterialTheme.typography.bodyLarge
-                        },
-                        color = if (isSelected) {
-                            textColor
-                        } else {
-                            textColor.copy(
-                                alpha = when (distance) {
-                                    1 -> 0.6f
-                                    2 -> 0.4f
-                                    else -> 0.3f
-                                }
-                            )
-                        },
+                    Box(
                         modifier = Modifier
+                            .height(PICKER_ROW)
+                            .fillMaxWidth()
                             .then(
                                 if (testTagPrefix != null) Modifier.testTag("${testTagPrefix}_$item")
                                 else Modifier
                             )
                             .clickable {
                                 onValueChange(item)
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = labels?.getOrNull(index) ?: item.toString().padStart(2, '0'),
+                            style = when {
+                                isSelected -> MaterialTheme.typography.headlineMedium
+                                distance == 1 -> MaterialTheme.typography.titleMedium
+                                else -> MaterialTheme.typography.bodyLarge
+                            },
+                            maxLines = 1,
+                            color = if (isSelected) {
+                                textColor
+                            } else {
+                                textColor.copy(
+                                    alpha = when (distance) {
+                                        1 -> 0.6f
+                                        2 -> 0.4f
+                                        else -> 0.3f
+                                    }
+                                )
                             }
-                            .padding(vertical = if (isSelected) 4.dp else 6.dp)
-                    )
-                }
-                
-                // Add padding items at the end
-                item { 
-                    Spacer(modifier = Modifier.height(50.dp))
+                        )
+                    }
                 }
             }
             
@@ -1057,7 +1085,7 @@ fun NumberPicker(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(40.dp)
+                    .height(PICKER_ROW)
                     .align(Alignment.Center)
             ) {
                 HorizontalDivider(

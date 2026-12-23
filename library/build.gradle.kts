@@ -68,6 +68,8 @@ android {
     
     testOptions {
         targetSdk = 37
+        // Robolectric reads the merged manifest (ui-test-manifest's ComponentActivity) and the resources.
+        unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.extensions.configure<JacocoTaskExtension> {
                 isIncludeNoLocationClasses = true
@@ -216,6 +218,10 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:5.5.1")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+    // TimeWheelPickerTest: the date / time wheels composed on the JVM (Robolectric, compose ui-test).
+    testImplementation(platform("androidx.compose:compose-bom:2026.11.01"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("org.robolectric:robolectric:4.18.1")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
