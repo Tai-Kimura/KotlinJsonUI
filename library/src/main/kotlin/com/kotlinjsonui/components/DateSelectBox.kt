@@ -514,6 +514,9 @@ fun DateSelectBox(
 
                                 Button(
                                     onClick = {
+                                        // The wheels offer every day; a day outside minimumDate / maximumDate is
+                                        // written as the nearer end, the time as it is.
+                                        PickerDayRange.clampInto(calendar, minCalendar, maxCalendar)
                                         val newValue = DateFormats.value("yyyy-MM-dd HH:mm").format(calendar.time)
                                         onValueChange(newValue)
                                         scope.launch {
@@ -600,6 +603,9 @@ fun DateSelectBox(
 
                                 Button(
                                     onClick = {
+                                        // The wheels offer every day; a day outside minimumDate / maximumDate is
+                                        // written as the nearer end, the time as it is.
+                                        PickerDayRange.clampInto(calendar, minCalendar, maxCalendar)
                                         val newValue = DateFormats.value("yyyy-MM-dd HH:mm").format(calendar.time)
                                         onValueChange(newValue)
                                         scope.launch {
@@ -681,6 +687,9 @@ fun DateSelectBox(
 
                                     Button(
                                         onClick = {
+                                            // The wheels offer every day; one outside minimumDate / maximumDate is
+                                            // written as the nearer end.
+                                            PickerDayRange.clampInto(calendar, minCalendar, maxCalendar)
                                             val newValue = DateFormats.value("yyyy-MM-dd").format(calendar.time)
                                             onValueChange(newValue)
                                             scope.launch {
@@ -1128,6 +1137,58 @@ internal object PickerDayMillis {
 }
 
 /**
+ * minimumDate / maximumDate by the day, in the device's time zone (ticket kjui-date-selectbox-calendar-ignores-
+ * maximum-date-within-the-year): the calendar offered every day of the bounds' years and the date wheels wrote any
+ * day, so a day after maximumDate (or before minimumDate) in the boundary year could be confirmed. A day is compared
+ * by its local year, month and day; the calendar's UTC millis are read by PickerDayMillis.day first. A minimum
+ * later than its maximum applies no bound, as timeRange does for a time field.
+ */
+internal object PickerDayRange {
+    private fun key(year: Int, month: Int, day: Int): Int = year * 10000 + month * 100 + day
+    private fun key(c: Calendar): Int = key(c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH))
+
+    private fun bounds(min: Calendar?, max: Calendar?): Pair<Calendar?, Calendar?> =
+        if (min != null && max != null && key(min) > key(max)) null to null else min to max
+
+    /** Whether the day (year, month 0-based, day) is inside min..max. */
+    fun contains(year: Int, month: Int, day: Int, min: Calendar?, max: Calendar?): Boolean {
+        val (lo, hi) = bounds(min, max)
+        val k = key(year, month, day)
+        return (lo == null || k >= key(lo)) && (hi == null || k <= key(hi))
+    }
+
+    /** Whether the material3 picker's day ([utcMillis], UTC 00:00) is inside min..max. */
+    fun selectable(utcMillis: Long, min: Calendar?, max: Calendar?): Boolean {
+        val (y, m, d) = PickerDayMillis.day(utcMillis)
+        return contains(y, m, d, min, max)
+    }
+
+    fun yearSelectable(year: Int, min: Calendar?, max: Calendar?): Boolean {
+        val (lo, hi) = bounds(min, max)
+        return (lo == null || year >= lo.get(Calendar.YEAR)) && (hi == null || year <= hi.get(Calendar.YEAR))
+    }
+
+    /** The day (year, month 0-based, day) moved to the nearer end when it is outside min..max. */
+    fun clamp(year: Int, month: Int, day: Int, min: Calendar?, max: Calendar?): Triple<Int, Int, Int> {
+        val (lo, hi) = bounds(min, max)
+        val k = key(year, month, day)
+        val end = when {
+            lo != null && k < key(lo) -> lo
+            hi != null && k > key(hi) -> hi
+            else -> return Triple(year, month, day)
+        }
+        return Triple(end.get(Calendar.YEAR), end.get(Calendar.MONTH), end.get(Calendar.DAY_OF_MONTH))
+    }
+
+    /** [calendar]'s day moved into min..max; its time of day is kept. */
+    fun clampInto(calendar: Calendar, min: Calendar?, max: Calendar?) {
+        val (y, m, d) = clamp(calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH),
+            calendar.get(Calendar.DAY_OF_MONTH), min, max)
+        calendar.set(y, m, d)
+    }
+}
+
+/**
  * Calendar date picker component
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1144,9 +1205,17 @@ fun DateCalendarPicker(
     doneButtonText: String? = null,
     sheetBackgroundColor: Color = Configuration.DatePicker.defaultSheetBackgroundColor
 ) {
+    // Only the days in minDate..maxDate can be chosen; a value outside opens on the nearer end.
+    val opening = (selectedDate.clone() as Calendar).also { PickerDayRange.clampInto(it, minDate, maxDate) }
     val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = PickerDayMillis.of(selectedDate),
-        yearRange = (minDate?.get(Calendar.YEAR) ?: 1900)..(maxDate?.get(Calendar.YEAR) ?: 2100)
+        initialSelectedDateMillis = PickerDayMillis.of(opening),
+        yearRange = (minDate?.get(Calendar.YEAR) ?: 1900)..(maxDate?.get(Calendar.YEAR) ?: 2100),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                PickerDayRange.selectable(utcTimeMillis, minDate, maxDate)
+
+            override fun isSelectableYear(year: Int): Boolean = PickerDayRange.yearSelectable(year, minDate, maxDate)
+        }
     )
     
     Column(
@@ -1194,7 +1263,8 @@ fun DateCalendarPicker(
         Button(
             onClick = {
                 datePickerState.selectedDateMillis?.let { millis ->
-                    val (year, month, day) = PickerDayMillis.day(millis)
+                    val (y, m, d) = PickerDayMillis.day(millis)
+                    val (year, month, day) = PickerDayRange.clamp(y, m, d, minDate, maxDate)
                     onDateSelected(year, month, day)
                 }
             },
