@@ -163,6 +163,16 @@ class DynamicPressAnimationTest {
     }
 
     @Test
+    fun aBoundTapBackgroundThatIsNilLeavesTheBackgroundFaded() {
+        // "@{t}" with no t: nothing takes the background's place, which stays drawn and fades (generated code does
+        // the same: jsonui-cli press_animation_places_spec, takeOrElse)
+        show(view(""""animation":{"type":"scale","scale":1,"opacity":0.5},"tapBackground":"@{t}","""))
+        val c = whilePressed()[middle()]
+        // faded blue under the ripple; a background that went away would be the grey of the ripple over white
+        assertTrue("the blue, faded: $c", c.red > 0.2f && c.blue > c.red * 1.5f)
+    }
+
+    @Test
     fun theTagBoxKeepsItsSizeWhilePressed() {
         // The click, its semantics and the tag sit outside the shrink: what a test and TalkBack read does not shrink.
         show(view(""""animation":{"type":"scale","scale":0.5,"opacity":1},"""))
