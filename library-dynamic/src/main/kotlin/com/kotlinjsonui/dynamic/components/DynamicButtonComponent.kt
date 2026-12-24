@@ -1,5 +1,6 @@
 package com.kotlinjsonui.dynamic.components
 
+import com.kotlinjsonui.components.JsonUIPress
 import com.kotlinjsonui.dynamic.JsonUINumber
 import com.kotlinjsonui.core.DeclaredSpelling
 import androidx.compose.foundation.BorderStroke
@@ -234,7 +235,13 @@ class DynamicButtonComponent {
             modifier = ModifierBuilder.applyAlpha(modifier, json, data)
             // shadow, which the SSoT declares on every type (`common`) and
             // this chain did not apply — cast in the button's own shape.
-            modifier = ModifierBuilder.applyShadow(modifier, json, data, ownShape = shape)
+            // A Button that writes `animate` or `animation` puts its shadow inside the press shrink
+            // (JsonUIButton's pressScaledModifier), so the shadow shrinks with it; one that writes neither keeps it
+            // here, as before.
+            val writesPress = a.animate != null || a.animation != null
+            val shadowed = ModifierBuilder.applyShadow(Modifier, json, data, ownShape = shape)
+            val pressScaledModifier = if (writesPress) shadowed else Modifier
+            if (!writesPress) modifier = modifier.then(shadowed)
             // onLongPress: Button's native onClick handles taps; the outer
             // long-press gesture fires the handler and consumes the events so
             // a long press never also triggers onClick.
@@ -280,7 +287,13 @@ class DynamicButtonComponent {
                 elevation = elevation,
                 border = border,
                 contentPadding = contentPadding,
-                interactionSource = interactionSource
+                interactionSource = interactionSource,
+                // The press animation: absent attributes take Configuration.Button's defaults.
+                // A held tap (canTap false, userInteractionEnabled false, a stop around it) does not move: under a
+                // closed canTap material3's Button is still pressed, and would shrink.
+                pressAnimate = if (ModifierBuilder.pressHeld(json, data)) false else a.animate,
+                pressAnimation = JsonUIPress.parse(a.animation),
+                pressScaledModifier = pressScaledModifier
             ) {
                 if (imageResId != null && text.isEmpty()) {
                     ButtonIcon(imageResId, iconSize, iconTint, iconDescription)
@@ -539,6 +552,8 @@ class DynamicButtonComponent {
             "disabledFontColor", "tapBackground", "highlightBackground",
             "highlightColor",
             "image", "textAlign", "disabledBackground",
+            // the press animation (JsonUIButton's pressAnimate / pressAnimation)
+            "animate", "animation",
             // Common attribute, but the shared pipeline does not apply it —
             // Button consumes it as the icon tint.
             "tintColor"

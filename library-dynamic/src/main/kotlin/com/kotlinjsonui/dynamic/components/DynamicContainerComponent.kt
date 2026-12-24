@@ -1,5 +1,7 @@
 package com.kotlinjsonui.dynamic.components
 
+import com.kotlinjsonui.components.JsonUIPress
+import com.kotlinjsonui.components.JsonUIPressKind
 import com.kotlinjsonui.dynamic.JsonUINumber
 import com.kotlinjsonui.dynamic.generated.CommonAttributes
 import com.kotlinjsonui.core.DeclaredSpelling
@@ -87,7 +89,14 @@ class DynamicContainerComponent {
             }
 
             // Build modifier
-            var modifier = ModifierBuilder.buildModifier(json, data, parentType = null, context = context)
+            // The press animation (animate / animation over Configuration.View): a View with onClick that moves
+            // takes the pressed order (ModifierBuilder.pressedOrder); the others are built as before.
+            val pressMotion = JsonUIPress.resolve(
+                a.animate, JsonUIPress.parse(a.animation), JsonUIPressKind.View
+            )
+            var modifier = ModifierBuilder.buildModifier(
+                json, data, parentType = null, context = context, pressMotion = pressMotion
+            )
             // A fixed-size row whose children all declare their size along it
             // lays them out in sequence past its edge (ruling S); see
             // mainAxisOverflowWrapper.
@@ -819,7 +828,9 @@ class DynamicContainerComponent {
         /** View-section attributes this component applies (see UnappliedAttributes). */
         private val APPLIED: Set<String> = setOf(
             "orientation", "direction", "spacing", "distribution",
-            "safeAreaInsetPositions"
+            "safeAreaInsetPositions",
+            // the press animation (buildModifier's pressMotion)
+            "animate", "animation"
         )
 
         /**

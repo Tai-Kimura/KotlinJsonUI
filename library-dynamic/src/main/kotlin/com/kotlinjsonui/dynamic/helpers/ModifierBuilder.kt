@@ -12,6 +12,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.indication
+import com.kotlinjsonui.components.JsonUIPressFrame
+import com.kotlinjsonui.components.JsonUIPressPhase
+import com.kotlinjsonui.components.JsonUIPressValues
+import com.kotlinjsonui.components.jsonUIPressScale
+import com.kotlinjsonui.components.jsonUIPressedColor
+import com.kotlinjsonui.components.rememberJsonUIPress
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
@@ -676,7 +683,8 @@ object ModifierBuilder {
         json: JsonObject,
         data: Map<String, Any>,
         context: Context?,
-        ownShape: Shape? = null
+        ownShape: Shape? = null,
+        press: PressDrawing? = null
     ): Modifier {
         var result = modifier
         val cornerRadius = dimen(json.get("cornerRadius"), data)
@@ -714,8 +722,20 @@ object ModifierBuilder {
             ColorParser.parseColorWithBinding(json, "highlightBackground", data, context)
         } else null
         val effectiveBg = highlightBg ?: bgColor
-        if (effectiveBg != null) {
-            result = result.background(effectiveBg)
+        if (press == null) {
+            if (effectiveBg != null) {
+                result = result.background(effectiveBg)
+            }
+        } else {
+            // A node that moves when pressed (pressedOrder): its background fades by the pressed opacity (the
+            // same background modifier, so the semantics a test reads stay the same at rest); `tapBackground`
+            // is drawn here, over it, while pressed.
+            if (effectiveBg != null) {
+                result = result.background(jsonUIPressedColor(effectiveBg, press.values))
+            }
+            if (press.pressed && press.tapBackground != null) {
+                result = result.background(press.tapBackground)
+            }
         }
 
         // effectStyle on a PLAIN node. The SSoT declares it on `common`, not
@@ -818,7 +838,8 @@ object ModifierBuilder {
     fun applyClickable(
         modifier: Modifier,
         json: JsonObject,
-        data: Map<String, Any>
+        data: Map<String, Any>,
+        pressSource: MutableInteractionSource? = null
     ): Modifier {
         // onLongPress first: the outer pointerInput sees the gesture before the
         // inner .clickable, fires after the long-press timeout and consumes the
@@ -852,7 +873,17 @@ object ModifierBuilder {
             // `tapBackground` is the background while the node is pressed —
             // on every node with a tap (4f ruling, 2026-09-26).
             val tapBg = ColorParser.parseColorWithBinding(json, "tapBackground", data)
-            result = if (tapBg != null) {
+            result = if (pressSource != null) {
+                // A node that moves when pressed (pressedOrder): the click outside the shrink, through the source
+                // the shrink, the fade and the tap colour read; the ripple is drawn inside the clip (indication).
+                result.clickable(
+                    interactionSource = pressSource,
+                    indication = null,
+                    enabled = enabled != false,
+                    role = role,
+                    onClick = onTap
+                )
+            } else if (tapBg != null) {
                 result.then(pressedBackgroundClickable(tapBg, enabled != false, role, onTap))
             } else {
                 result.clickable(enabled = enabled != false, role = role, onClick = onTap)
@@ -1766,14 +1797,17 @@ object ModifierBuilder {
         defaultFillMaxWidth: Boolean = false,
         control: ControlTap? = null,
         handles: Set<String> = emptySet(),
-        ownShape: Shape? = null
+        ownShape: Shape? = null,
+        pressMotion: ((JsonUIPressPhase) -> JsonUIPressFrame)? = null
     ): Modifier {
         // The node being drawn got its common stages (AppComponentStages).
         AppComponentStages.markApplied()
         val node = if (handles.isEmpty()) json else JsonObject().also { copy ->
             for ((key, value) in json.entrySet()) if (key !in handles) copy.add(key, value)
         }
-        val built = standardOrder.fold<Stage, Modifier>(Modifier) { modifier, stage ->
+        val built = if (pressMotion != null && control == null && movesWhenPressed(node, data)) {
+            pressedOrder(node, data, context, defaultFillMaxWidth, ownShape, pressMotion)
+        } else standardOrder.fold<Stage, Modifier>(Modifier) { modifier, stage ->
             if (control != null && stage.name == "clickable") {
                 applyControlClickable(modifier, node, data, control)
             } else if (ownShape != null && stage.name == "shadow") {
@@ -1789,6 +1823,57 @@ object ModifierBuilder {
         return built
             .then(if (json.has(REORDER_ROOT_MARK)) Modifier.collectionReorderActions() else Modifier)
             .then(if (json.has(REORDER_HANDLE_MARK)) Modifier.collectionReorderHandle() else Modifier)
+    }
+
+    /** What the background stage of a node that moves when pressed draws: the fade and the tap colour. */
+    class PressDrawing(val values: JsonUIPressValues?, val pressed: Boolean, val tapBackground: Color?)
+
+    /**
+     * A tap that is held: canTap false (or a binding resolving false), userInteractionEnabled false, or a stop
+     * around the node. A held node does not move when pressed (a Button's material3 press still happens under a
+     * closed canTap, so its press animation is turned off, DynamicButtonComponent).
+     */
+    fun pressHeld(json: JsonObject, data: Map<String, Any>): Boolean =
+        !tapGateOpen(json, data) || interactionBlocked(json, data) || TapAccessibility.stoppedAround(json)
+
+    /** A node with a click that can be pressed: a handler, not held, not disabled. */
+    internal fun movesWhenPressed(json: JsonObject, data: Map<String, Any>): Boolean =
+        TapAccessibility.clickHandlers(json).isNotEmpty() && !pressHeld(json, data) && resolveEnabled(json, data) != false
+
+    /**
+     * The stages of a View that moves when pressed (design 2026-12-24-button-press-animation §3.4): the click, its
+     * semantics and the tag box outside the shrink, so the touch area and what TalkBack reads do not shrink; the
+     * shrink outside alpha, the shadow, the clip, the background and the border, so they shrink together; the
+     * fade in the background stage; the ripple inside the clip, through the same source. A node that does not
+     * move keeps [standardOrder]. kjui's codegen puts the generated chain in the same order.
+     *
+     *   margins → size → offset → testTag → clickable (long press, pan, pinch, disabled, blocker) → shrink →
+     *   alpha → shadow → clip → background (× opacity, tapBackground while pressed) → border → ripple → padding
+     */
+    private fun pressedOrder(
+        node: JsonObject,
+        data: Map<String, Any>,
+        context: Context?,
+        defaultFillMaxWidth: Boolean,
+        ownShape: Shape?,
+        motion: (JsonUIPressPhase) -> JsonUIPressFrame
+    ): Modifier = Modifier.composed {
+        val source = remember { MutableInteractionSource() }
+        val press = rememberJsonUIPress(source, motion)
+        val pressed by source.collectIsPressedAsState()
+        val tapBg = ColorParser.parseColorWithBinding(node, "tapBackground", data)
+        var m: Modifier = Modifier
+        m = applyMargins(m, node, data)
+        m = applySize(m, node, defaultFillMaxWidth, data)
+        m = applyOffset(m, node, data)
+        m = applyTestTag(m, node, data, context)
+        m = applyClickable(m, node, data, pressSource = source)
+        m = m.jsonUIPressScale(press)
+        m = applyAlpha(m, node, data)
+        m = applyShadow(m, node, data, ownShape = ownShape)
+        m = applyBackground(m, node, data, context, ownShape, PressDrawing(press, pressed, tapBg))
+        m = m.indication(source, LocalIndication.current)
+        applyPadding(m, node, data)
     }
 
     /** The marks DynamicCollectionComponent puts in a reorderable row's cell layout (never in a layout file). */

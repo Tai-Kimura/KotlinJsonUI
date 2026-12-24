@@ -48,6 +48,9 @@ android {
         // debug warnings through android.util.Log — return defaults
         // instead of throwing "not mocked".
         unitTests.isReturnDefaultValues = true
+        // Robolectric reads the merged manifest (ui-test-manifest's ComponentActivity) and the resources
+        // (the press animation's compose tests).
+        unitTests.isIncludeAndroidResources = true
     }
 
     // Publishing variants are handled by vanniktech plugin
@@ -104,6 +107,12 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.google.code.gson:gson:2.13.1")
     testImplementation("androidx.window:window:1.4.0")
+    // The press animation's order and touches on the JVM (Robolectric, compose ui-test), in every unit-test
+    // variant (ui-test-manifest's ComponentActivity, release too).
+    testImplementation(platform("androidx.compose:compose-bom:2026.11.01"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("androidx.compose.ui:ui-test-manifest")
+    testImplementation("org.robolectric:robolectric:4.18.1")
 
     // Instrumented pins for dynamic-face layout fidelity (chip-shaped
     // labels, horizontal collection spacing — downstream reports 2026-08-10).
