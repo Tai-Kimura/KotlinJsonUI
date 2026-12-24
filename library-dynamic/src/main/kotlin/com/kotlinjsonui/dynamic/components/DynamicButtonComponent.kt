@@ -289,9 +289,11 @@ class DynamicButtonComponent {
                 contentPadding = contentPadding,
                 interactionSource = interactionSource,
                 // The press animation: absent attributes take Configuration.Button's defaults.
-                // A held tap (canTap false, userInteractionEnabled false, a stop around it) does not move: under a
-                // closed canTap material3's Button is still pressed, and would shrink.
-                pressAnimate = if (ModifierBuilder.pressHeld(json, data)) false else a.animate,
+                // A Button that writes animate or animation does not move while its tap is held (canTap false,
+                // userInteractionEnabled false, a stop around it): under a closed canTap material3's Button is still
+                // pressed, and would shrink. One that writes neither passes nothing, as generated code does, and
+                // follows the default whatever its gate (JsonUIButton's KDoc).
+                pressAnimate = if (writesPress && ModifierBuilder.pressHeld(json, data)) false else a.animate,
                 pressAnimation = JsonUIPress.parse(a.animation),
                 pressScaledModifier = pressScaledModifier
             ) {

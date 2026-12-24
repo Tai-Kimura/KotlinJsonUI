@@ -217,6 +217,12 @@ fun JsonUIIconButton(
  * `animate` or `animation`; a Button that writes neither keeps its shadow in [modifier], so with the app default
  * turned on (Configuration.Button.pressAnimate) its shadow does not shrink. A Button that does not move is drawn
  * as [modifier] then [pressScaledModifier], as before.
+ *
+ * A Button whose tap is shut (canTap or userInteractionEnabled false) is still pressed under material3, so the
+ * caller passes pressAnimate = false for it — generated code and the dynamic face do so for a Button that writes
+ * `animate` or `animation`. A Button that writes neither is passed nothing and follows the default: with
+ * Configuration.Button.pressAnimate true it shrinks even while canTap is false (iOS's unwritten Button does too;
+ * on the web, where the default makes the generated Button one that writes them, it does not move).
  */
 @Composable
 fun JsonUIButton(

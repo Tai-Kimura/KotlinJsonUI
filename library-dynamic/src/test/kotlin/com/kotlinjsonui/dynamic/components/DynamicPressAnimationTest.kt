@@ -59,6 +59,7 @@ class DynamicPressAnimationTest {
     @After
     fun tearDown() {
         Configuration.Button.pressAnimate = false
+        Configuration.Button.pressAnimation = com.kotlinjsonui.components.JsonUIPressAnimation.Scale()
         Configuration.View.pressAnimate = false
         IncludeExpander.layoutReader = null
         DynamicLayoutLoader.clearCache()
@@ -547,6 +548,17 @@ class DynamicPressAnimationTest {
     fun aButtonWithAClosedCanTapDoesNotShrink() {
         show(button(""""animation":{"type":"scale","scale":0.5,"opacity":1},"canTap":false,"""))
         assertEquals(Color.Blue, whilePressed()[nearEdge()])
+        assertEquals(null, taps["tap"])
+    }
+
+    @Test
+    fun aButtonThatWritesNeitherFollowsTheDefaultWhateverItsGate() {
+        // the default turned on (an unwritten Button takes Configuration.Button.pressAnimation, scale 0.95: the edge
+        // moves in by more than the 4 dp the point sits in only with a larger shrink, so the default is made 0.5)
+        Configuration.Button.pressAnimate = true
+        Configuration.Button.pressAnimation = com.kotlinjsonui.components.JsonUIPressAnimation.Scale(scale = 0.5f, opacity = 1f)
+        show(button(""""canTap":false,"""))
+        assertNotEquals("shrinks, as generated code (which passes it nothing) does", Color.Blue, whilePressed()[nearEdge()])
         assertEquals(null, taps["tap"])
     }
 

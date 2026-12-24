@@ -248,7 +248,8 @@ object Configuration {
 
         /**
          * Whether a Button that writes no `animate` shrinks when pressed (JsonUIPress). False: the ripple alone,
-         * as before; iOS's default is true.
+         * as before; iOS's default is true. True: a Button that writes neither `animate` nor `animation` shrinks
+         * even while its canTap is false (the gate is for a Button that writes them; JsonUIButton's KDoc).
          */
         var pressAnimate: Boolean = false
 
