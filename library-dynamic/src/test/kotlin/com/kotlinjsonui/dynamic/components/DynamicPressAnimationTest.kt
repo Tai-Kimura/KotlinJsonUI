@@ -143,6 +143,30 @@ class DynamicPressAnimationTest {
         assertTrue("$c", c.red > 0.6f && c.blue < 0.1f)
     }
 
+    @Test
+    fun tapBackgroundTakesThePlaceOfTheBackgroundAndFades() {
+        // An opaque red tapBackground at opacity 0.5: the white slot shows through it (it is faded), and no blue
+        // (it is not drawn over the background).
+        show(view(""""animation":{"type":"scale","scale":1,"opacity":0.5},"tapBackground":"#FF0000","""))
+        val c = whilePressed()[middle()]
+        assertTrue("$c", c.red > c.green && c.green > 0.2f && kotlin.math.abs(c.blue - c.green) < 0.05f)
+    }
+
+    @Test
+    fun theTagBoxKeepsItsSizeWhilePressed() {
+        // The click, its semantics and the tag sit outside the shrink: what a test and TalkBack read does not shrink.
+        show(view(""""animation":{"type":"scale","scale":0.5,"opacity":1},"""))
+        val rest = rule.onNodeWithTag("v").fetchSemanticsNode().boundsInRoot
+        rule.onNodeWithTag("v").performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(500)
+        rule.waitForIdle()
+        val held = rule.onNodeWithTag("v").fetchSemanticsNode().boundsInRoot
+        val pixels = shot()
+        rule.onNodeWithTag("v").performTouchInput { up() }
+        assertNotEquals("the View did shrink", Color.Blue, pixels[nearEdge()])
+        assertEquals(rest, held)
+    }
+
     // --- held and disabled taps do not move ---
 
     private fun staysStill(extra: String, data: Map<String, Any> = handlers("tap")) {
@@ -184,6 +208,36 @@ class DynamicPressAnimationTest {
     fun aChildButtonDoesNotPressItsParent() {
         parentStillWhenChildPressed("""{"type":"Button","id":"c","text":"Go","onClick":"@{child}"}""")
         assertEquals(1, taps["child"])
+    }
+
+    // --- a View whose children are placed relatively (DynamicConstraintLayoutComponent) ---
+
+    private fun relative() = node(
+        """{"type":"View","id":"v","width":160,"height":120,"background":"#0000FF","onClick":"tap",
+           "animation":{"type":"scale","scale":0.5,"opacity":1},
+           "child":[{"type":"View","id":"a","width":40,"height":40,"child":[]},
+                    {"type":"View","id":"c","width":40,"height":40,"alignLeftView":"a","onClick":"child","child":[]}]}"""
+    )
+
+    @Test
+    fun aMovingViewWithRelativelyPlacedChildrenShrinks() {
+        show(relative())
+        val rest = shot()
+        val edge = px(20) + px(4) to px(100)
+        assertEquals(Color.Blue, rest[edge])
+        assertEquals(rest[0 to 0], whilePressed()[edge])
+        assertEquals(1, taps["tap"])
+    }
+
+    @Test
+    fun aChildOfARelativeLayoutDoesNotPressItsParent() {
+        show(relative())
+        val rest = shot()
+        val held = whilePressed("c")
+        val edge = px(20) + px(4) to px(100)
+        assertEquals(rest[edge], held[edge])
+        assertEquals(1, taps["child"])
+        assertEquals(null, taps["tap"])
     }
 
     // --- the order a View that does not move keeps, and the semantics ---

@@ -727,14 +727,12 @@ object ModifierBuilder {
                 result = result.background(effectiveBg)
             }
         } else {
-            // A node that moves when pressed (pressedOrder): its background fades by the pressed opacity (the
-            // same background modifier, so the semantics a test reads stay the same at rest); `tapBackground`
-            // is drawn here, over it, while pressed.
-            if (effectiveBg != null) {
-                result = result.background(jsonUIPressedColor(effectiveBg, press.values))
-            }
-            if (press.pressed && press.tapBackground != null) {
-                result = result.background(press.tapBackground)
+            // A node that moves when pressed (pressedOrder): while pressed `tapBackground` takes the place of the
+            // background, and the one drawn fades by the pressed opacity, as a Button's container does (the
+            // same background modifier, so the semantics a test reads stay the same at rest).
+            val drawn = if (press.pressed && press.tapBackground != null) press.tapBackground else effectiveBg
+            if (drawn != null) {
+                result = result.background(jsonUIPressedColor(drawn, press.values))
             }
         }
 

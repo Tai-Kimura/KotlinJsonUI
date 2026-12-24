@@ -1,5 +1,7 @@
 package com.kotlinjsonui.dynamic.components
 
+import com.kotlinjsonui.components.JsonUIPress
+import com.kotlinjsonui.components.JsonUIPressKind
 import com.kotlinjsonui.dynamic.JsonUINumber
 import com.kotlinjsonui.dynamic.processDataBinding
 import androidx.compose.foundation.background
@@ -58,7 +60,8 @@ class DynamicConstraintLayoutComponent {
          * keys (alignXxxView, margins, width/height) are read from CHILD
          * nodes, and child/children are structural.
          */
-        private val APPLIED: Set<String> = emptySet()
+        // the press animation (buildModifier's pressMotion)
+        private val APPLIED: Set<String> = setOf("animate", "animation")
 
         @Composable
         fun create(
@@ -70,7 +73,7 @@ class DynamicConstraintLayoutComponent {
             // (surfaces AttrWarnings for malformed own-node values); the
             // result is not consumed because all own-node reads here are
             // structural.
-            rememberTypedAttrs(json) { m, canonicalOnly ->
+            val a = rememberTypedAttrs(json) { m, canonicalOnly ->
                 ViewAttributes.parse(m, canonicalOnly)
             }
             UnappliedAttributes.check(
@@ -107,7 +110,12 @@ class DynamicConstraintLayoutComponent {
             }
 
             // Build modifier using composite buildModifier (handles background internally via applyBackground)
-            val modifier = ModifierBuilder.buildModifier(json, data, context = context, defaultFillMaxWidth = true)
+            // The press animation, as DynamicContainerComponent resolves it: a View with onClick whose children
+            // are placed relatively moves in the pressed order too.
+            val pressMotion = JsonUIPress.resolve(a.animate, JsonUIPress.parse(a.animation), JsonUIPressKind.View)
+            val modifier = ModifierBuilder.buildModifier(
+                json, data, context = context, defaultFillMaxWidth = true, pressMotion = pressMotion
+            )
 
             // The children that are gone: gone takes no size and no position,
             // so a constraint that names one does not apply and the child
