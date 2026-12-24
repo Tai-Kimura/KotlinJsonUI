@@ -1,12 +1,11 @@
 package com.kotlinjsonui.image
 
 import android.content.Context
-import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.provider.Settings
 import android.view.Choreographer
+import com.kotlinjsonui.core.KjuiReduceMotion
 
 /**
  * The one clock the renderers and the fades run on (ticket jui-networkimage-load-listener,
@@ -90,29 +89,9 @@ internal object KjuiLoadingClock : Choreographer.FrameCallback {
         reschedule()
     }
 
-    // ── reduce motion: Settings.Global.ANIMATOR_DURATION_SCALE == 0 (reply 9) ──
+    // ── reduce motion: Settings.Global.ANIMATOR_DURATION_SCALE == 0 (reply 9), shared (KjuiReduceMotion) ──
 
-    @Volatile private var reduceMotionValue: Boolean? = null
-    private val reduceMotionListeners = mutableSetOf<() -> Unit>()
+    fun reduceMotion(context: Context): Boolean = KjuiReduceMotion.get(context)
 
-    fun reduceMotion(context: Context): Boolean {
-        reduceMotionValue?.let { return it }
-        val app = context.applicationContext
-        val read = { Settings.Global.getFloat(app.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
-        app.contentResolver.registerContentObserver(
-            Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false,
-            object : ContentObserver(handler) {
-                override fun onChange(selfChange: Boolean) {
-                    reduceMotionValue = read()
-                    reduceMotionListeners.toList().forEach { it() }
-                }
-            }
-        )
-        return read().also { reduceMotionValue = it }
-    }
-
-    fun onReduceMotionChange(listener: () -> Unit): () -> Unit {
-        reduceMotionListeners.add(listener)
-        return { reduceMotionListeners.remove(listener) }
-    }
+    fun onReduceMotionChange(listener: () -> Unit): () -> Unit = KjuiReduceMotion.onChange(listener)
 }

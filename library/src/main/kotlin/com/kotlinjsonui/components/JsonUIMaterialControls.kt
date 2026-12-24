@@ -32,6 +32,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -222,6 +223,43 @@ fun JsonUIButton(
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     interactionSource: MutableInteractionSource? = null,
     elevation: Dp? = Dp.Unspecified,
+    pressAnimate: Boolean? = null,
+    pressAnimation: JsonUIPressAnimation? = null,
+    content: @Composable RowScope.() -> Unit,
+) {
+    // The press animation (JsonUIPress): absent attributes take Configuration.Button's defaults. A Button that
+    // does not move is drawn exactly as before.
+    val motion = JsonUIPress.resolve(pressAnimate, pressAnimation, JsonUIPressKind.Button)
+    if (motion == null) {
+        MaterialButton(onClick, modifier, enabled, shape, containerColor, contentColor, disabledContainerColor,
+            disabledContentColor, border, contentPadding, interactionSource, elevation, content)
+        return
+    }
+    // The press is read from the source the Button clicks through. The shrink is a graphics layer on the Button's
+    // own modifier, so material3's touch handling is not rebuilt and the press keeps the touch it began with
+    // (an edge 2 px in fires once); the colour that fades is the container's, resolved first when the layout
+    // writes none.
+    val source = interactionSource ?: remember { MutableInteractionSource() }
+    val press = rememberJsonUIPress(source, motion)
+    val container = containerColor.takeOrElse { ButtonDefaults.buttonColors().containerColor }
+    MaterialButton(onClick, modifier.jsonUIPressScale(press), enabled, shape, jsonUIPressedColor(container, press),
+        contentColor, disabledContainerColor, disabledContentColor, border, contentPadding, source, elevation, content)
+}
+
+@Composable
+private fun MaterialButton(
+    onClick: () -> Unit,
+    modifier: Modifier,
+    enabled: Boolean,
+    shape: Shape,
+    containerColor: Color,
+    contentColor: Color,
+    disabledContainerColor: Color,
+    disabledContentColor: Color,
+    border: BorderStroke?,
+    contentPadding: PaddingValues,
+    interactionSource: MutableInteractionSource?,
+    elevation: Dp?,
     content: @Composable RowScope.() -> Unit,
 ) {
     Button(

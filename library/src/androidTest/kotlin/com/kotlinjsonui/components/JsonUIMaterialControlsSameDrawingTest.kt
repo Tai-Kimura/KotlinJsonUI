@@ -142,6 +142,14 @@ class JsonUIMaterialControlsSameDrawingTest {
                 border = BorderStroke(2.dp, Color.Red), contentPadding = PaddingValues(6.dp)) { Text("Go") }
         }),
         Case("button-disabled-none", { JsonUIButton({}, enabled = false) { Text("No") } }, { Button({}, enabled = false) { Text("No") } }),
+        // The press animation (JsonUIPress): absent or off draws material3's Button as it was; on, at rest, too
+        // (scale 1, the container resolved to material3's own and its opacity × 1).
+        Case("button-none", { JsonUIButton({}) { Text("Go") } }, { Button({}) { Text("Go") } }),
+        Case("button-press-off", { JsonUIButton({}, pressAnimate = false) { Text("Go") } }, { Button({}) { Text("Go") } }),
+        Case("button-press-on-at-rest", { JsonUIButton({}, pressAnimate = true) { Text("Go") } }, { Button({}) { Text("Go") } }),
+        Case("button-press-on-declared-at-rest", {
+            JsonUIButton({}, containerColor = Color.Blue, pressAnimation = JsonUIPressAnimation.Scale()) { Text("Go") }
+        }, { Button({}, colors = ButtonDefaults.buttonColors(containerColor = Color.Blue)) { Text("Go") } }),
         Case("divider", { Box(Modifier.width(80.dp)) { JsonUIDivider(color = Color.LightGray, thickness = 1.dp) } },
             { Box(Modifier.width(80.dp)) { HorizontalDivider(color = Color.LightGray, thickness = 1.dp) } }),
         Case("divider-none", { Box(Modifier.width(80.dp)) { JsonUIDivider() } }, { Box(Modifier.width(80.dp)) { HorizontalDivider() } }),
