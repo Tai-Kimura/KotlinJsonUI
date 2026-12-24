@@ -8,22 +8,29 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.materialize
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.unit.dp
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.kotlinjsonui.core.Configuration
 import com.kotlinjsonui.core.LocalKjuiReduceMotion
+import com.kotlinjsonui.dynamic.DynamicLayoutLoader
 import com.kotlinjsonui.dynamic.DynamicView
+import com.kotlinjsonui.dynamic.IncludeExpander
 import com.kotlinjsonui.dynamic.helpers.ModifierBuilder
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -53,6 +60,8 @@ class DynamicPressAnimationTest {
     fun tearDown() {
         Configuration.Button.pressAnimate = false
         Configuration.View.pressAnimate = false
+        IncludeExpander.layoutReader = null
+        DynamicLayoutLoader.clearCache()
     }
 
     private fun node(json: String): JsonObject = JsonParser.parseString(json).asJsonObject
@@ -210,6 +219,186 @@ class DynamicPressAnimationTest {
         assertEquals(1, taps["child"])
     }
 
+    // --- a. a moving part inside an onClick View that does not move ---
+
+    /** A green 160 × 120 onClick View that does not move, holding a blue 80 × 60 part at its middle. */
+    private fun stillParent(part: String) = node(
+        """{"type":"View","id":"p","width":160,"height":120,"background":"#00FF00","onClick":"tap",
+           "child":[$part]}"""
+    )
+
+    private fun onlyThePartMoves(part: String) {
+        show(stillParent(part))
+        val rest = shot()
+        val partEdge = px(60) + px(4) to px(100)
+        val parentEdge = px(20) + px(4) to px(100)
+        assertEquals(Color.Blue, rest[partEdge])
+        val held = whilePressed("c")
+        assertEquals("the part shrinks", rest[parentEdge], held[partEdge])
+        assertEquals("the parent does not", rest[parentEdge], held[parentEdge])
+        assertEquals(1, taps["child"])
+        assertEquals(null, taps["tap"])
+    }
+
+    @Test
+    fun aMovingViewInAStillOnClickViewMovesAlone() = onlyThePartMoves(
+        """{"type":"View","id":"c","width":80,"height":60,"centerInParent":true,"background":"#0000FF",
+            "onClick":"child","animation":{"type":"scale","scale":0.5,"opacity":1},"child":[]}"""
+    )
+
+    @Test
+    fun aMovingButtonInAStillOnClickViewMovesAlone() = onlyThePartMoves(
+        """{"type":"Button","id":"c","text":"","width":80,"height":60,"centerInParent":true,"background":"#0000FF",
+            "cornerRadius":0,"onClick":"@{child}","animation":{"type":"scale","scale":0.5,"opacity":1}}"""
+    )
+
+    // --- b. a clear View (no background) holding a coloured circle ---
+
+    private val clearWithCircle = node(
+        """{"type":"View","id":"v","width":88,"height":88,"onClick":"tap",
+           "animation":{"type":"scale","scale":0.5,"opacity":1},
+           "child":[{"type":"View","width":64,"height":64,"cornerRadius":32,"centerInParent":true,"background":"#0000FF","child":[]}]}"""
+    )
+
+    @Test
+    fun aClearViewShrinksWhenItsCircleIsPressed() {
+        show(clearWithCircle)
+        val rest = shot()
+        val circleEdge = px(100) - px(28) to px(100)
+        assertEquals(Color.Blue, rest[circleEdge])
+        assertEquals(rest[0 to 0], whilePressed()[circleEdge])
+        assertEquals(1, taps["tap"])
+    }
+
+    @Test
+    fun aClearViewShrinksWhenItsEmptyCornerIsPressed() {
+        show(clearWithCircle)
+        val rest = shot()
+        val circleEdge = px(100) - px(28) to px(100)
+        // the corner is outside the circle: only the clear View is under it
+        val held = whilePressed { _, _ -> Offset(px(3).toFloat(), px(3).toFloat()) }
+        assertEquals(rest[0 to 0], held[circleEdge])
+        assertEquals(1, taps["tap"])
+    }
+
+    // --- c. a moving part in a cell of a Collection that scrolls ---
+
+    private fun collection(horizontal: Boolean): JsonObject {
+        val cell = if (horizontal) """"width":80,"height":200""" else """"width":200,"height":80"""
+        DynamicLayoutLoader.clearCache()
+        rawLayouts()["press_cell"] = node(
+            """{"type":"View",$cell,"background":"#0000FF","onClick":"tap",
+               "animation":{"type":"scale","scale":0.5,"opacity":1},
+               "child":[{"type":"Label","text":"@{name}","fontSize":12}]}"""
+        )
+        return node(
+            """{"type":"Collection","id":"list","width":200,"height":200,"cellClasses":["PressCell"],"items":"@{rows}",
+               ${if (horizontal) "\"layout\":\"horizontal\"," else ""} "lazy":"lazy"}"""
+        )
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun rawLayouts(): MutableMap<String, JsonObject?> =
+        DynamicLayoutLoader::class.java.getDeclaredField("rawLayoutCache").apply { isAccessible = true }
+            .get(DynamicLayoutLoader) as MutableMap<String, JsonObject?>
+
+    private fun rows() = handlers("tap") + mapOf("rows" to List(10) { mapOf("name" to "r$it") })
+
+    private fun aSwipeOverAMovingCellScrolls(horizontal: Boolean) {
+        show(collection(horizontal), rows())
+        val before = rule.onNodeWithText("r1").fetchSemanticsNode().boundsInRoot
+        rule.onNodeWithTag("list").performTouchInput {
+            if (horizontal) swipeLeft(startX = right - 10f, endX = left + 10f, durationMillis = 300)
+            else swipeUp(startY = bottom - 10f, endY = top + 10f, durationMillis = 300)
+        }
+        rule.waitForIdle()
+        val after = rule.onAllNodesWithText("r1").fetchSemanticsNodes().firstOrNull()?.boundsInRoot
+        assertTrue("the list scrolled: $before -> $after", after == null || (if (horizontal) after.left < before.left else after.top < before.top))
+        assertEquals("a swipe is no tap", null, taps["tap"])
+    }
+
+    private fun aTapOnACellFires(horizontal: Boolean) {
+        show(collection(horizontal), rows())
+        // the first cell's edge across the scroll axis: blue at rest, the list's light surface while the cell is shrunk
+        val edge = if (horizontal) px(40) to px(4) else px(4) to px(40)
+        val rest = shot()
+        assertEquals(Color.Blue, rest[edge])
+        rule.onNodeWithText("r0").performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(500)
+        rule.waitForIdle()
+        val held = shot()
+        rule.onNodeWithText("r0").performTouchInput { up() }
+        rule.waitForIdle()
+        assertTrue("the cell shrinks off its edge: ${held[edge]}", held[edge].red > 0.9f && held[edge].green > 0.9f)
+        assertEquals(1, taps["tap"])
+    }
+
+    @Test fun aVerticalCollectionScrollsOverAMovingCell() = aSwipeOverAMovingCellScrolls(horizontal = false)
+    @Test fun aHorizontalCollectionScrollsOverAMovingCell() = aSwipeOverAMovingCellScrolls(horizontal = true)
+    @Test fun aMovingCellOfAVerticalCollectionIsTapped() = aTapOnACellFires(horizontal = false)
+    @Test fun aMovingCellOfAHorizontalCollectionIsTapped() = aTapOnACellFires(horizontal = true)
+
+    // --- d. a bound background that changes when the View is tapped ---
+
+    /** A View with its colour and its tap gate bound; its tap turns it green and shuts the gate. */
+    private fun boundView() = node(
+        """{"type":"View","id":"v","width":100,"height":60,"background":"@{bg}","canTap":"@{can}","onClick":"tap",
+           "animation":{"type":"scale","scale":1,"opacity":0.5},"child":[]}"""
+    )
+
+    private fun showBound(): () -> Unit {
+        var data by mutableStateOf<Map<String, Any>>(emptyMap())
+        val shut = { data = data + mapOf("bg" to "#00FF00", "can" to false) }
+        data = mapOf("bg" to "#0000FF", "can" to true, "tap" to { taps["tap"] = (taps["tap"] ?: 0) + 1; shut() })
+        rule.setContent {
+            Box(Modifier.testTag("slot").size(200.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                DynamicView(boundView(), data)
+            }
+        }
+        rule.waitForIdle()
+        return shut
+    }
+
+    @Test
+    fun aBoundBackgroundFadesWhilePressedAndIsWholeAfterTheTap() {
+        showBound()
+        val held = whilePressed()[middle()]
+        assertTrue("the bound blue fades: $held", held.red > 0.2f && held.blue > 0.4f)
+        rule.mainClock.advanceTimeBy(500)
+        rule.waitForIdle()
+        assertEquals(1, taps["tap"])
+        assertEquals("the new colour, not faded", Color.Green, shot()[middle()])
+    }
+
+    @Test
+    fun aGateThatShutsWhilePressedLeavesTheNewColourWhole() {
+        val shut = showBound()
+        rule.onNodeWithTag("v").performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(500)
+        rule.runOnIdle { shut() }
+        rule.mainClock.advanceTimeBy(500)
+        rule.waitForIdle()
+        val held = shot()[middle()]
+        rule.onNodeWithTag("v").performTouchInput { up() }
+        rule.waitForIdle()
+        assertEquals("not faded once it cannot be tapped", Color.Green, held)
+        assertEquals(Color.Green, shot()[middle()])
+    }
+
+    // --- e. a moving part in an included layout ---
+
+    @Test
+    fun aMovingViewInAnIncludedLayoutShrinks() {
+        IncludeExpander.layoutReader = { name ->
+            if (name == "press_part") view(""""animation":{"type":"scale","scale":0.5,"opacity":1},""") else null
+        }
+        show(node("""{"type":"View","width":200,"height":200,"child":[{"include":"press_part","centerInParent":true}]}"""))
+        val rest = shot()
+        assertEquals(Color.Blue, rest[nearEdge()])
+        assertEquals(rest[0 to 0], whilePressed()[nearEdge()])
+        assertEquals(1, taps["tap"])
+    }
+
     // --- a View whose children are placed relatively (DynamicConstraintLayoutComponent) ---
 
     private fun relative() = node(
@@ -279,6 +468,55 @@ class DynamicPressAnimationTest {
             assertEquals(chain(j, motionOn = false), chain(j, motionOn = true))
         }
         assertNotEquals("a View that moves takes the pressed order", today, chain(base, motionOn = true))
+    }
+
+    /**
+     * The stages of a moving View, in order, as text. jsonui-cli's kjui spec (view_press_animation_spec,
+     * PRESSED_ORDER) holds the same table for the generated chain, so a change to either face's order turns one of
+     * the two red. "clip+border" is one row: this face clips before the border, the generated code draws the border
+     * before the clip — the order inside it is a separate ticket (where the line is drawn), pinned on each side.
+     */
+    private val pressedOrder = listOf(
+        "margins", "size", "testTag", "click", "shrink", "alpha", "shadow", "clip+border", "background", "ripple", "padding",
+    )
+
+    @Test
+    fun aMovingViewsStagesAreTheTableTheGeneratedCodeHolds() {
+        val full = node(
+            """{"type":"View","id":"v","width":100,"height":60,"topMargin":4,"alpha":0.9,"shadow":{"color":"#000000","radius":4},
+               "cornerRadius":8,"background":"#0000FF","borderColor":"#FF0000","borderWidth":2,"padding":6,"onClick":"tap",
+               "animate":true,"child":[]}"""
+        )
+        // the pressed order is composed (it remembers its source): materialized, it is the chain a node gets
+        var classes = emptyList<String>()
+        val motion = com.kotlinjsonui.components.JsonUIPress.resolve(true, null, com.kotlinjsonui.components.JsonUIPressKind.View)
+        rule.setContent {
+            val m = androidx.compose.runtime.currentComposer.materialize(ModifierBuilder.buildModifier(full, handlers("tap"), pressMotion = motion))
+            classes = m.foldIn(mutableListOf<String>()) { acc, e -> acc.apply { add(e.javaClass.simpleName) } }
+        }
+        rule.waitForIdle()
+        var paddings = 0
+        var layers = 0
+        val stages = classes.map { c ->
+            when (c) {
+                "PaddingElement" -> if (paddings++ == 0) "margins" else "padding"
+                "SizeElement" -> "size"
+                "TestTagElement", "AppendedSemanticsElement" -> "testTag" // the tag and its resource id
+                "ClickableElement" -> "click"
+                "BlockGraphicsLayerElement" -> "shrink"
+                "GraphicsLayerElement" -> if (layers++ == 0) "alpha" else "clip"
+                "SimpleDropShadowElement" -> "shadow"
+                "BorderModifierNodeElement" -> "border"
+                "BackgroundElement" -> "background"
+                "IndicationModifierElement" -> "ripple"
+                else -> c
+            }
+        }
+        assertEquals("inside clip+border, this face: clip, then border", listOf("clip", "border"),
+            stages.filter { it == "clip" || it == "border" })
+        val rows = stages.map { if (it == "clip" || it == "border") "clip+border" else it }
+            .fold(mutableListOf<String>()) { acc, s -> acc.apply { if (lastOrNull() != s) add(s) } }
+        assertEquals(pressedOrder, rows)
     }
 
     @Test
