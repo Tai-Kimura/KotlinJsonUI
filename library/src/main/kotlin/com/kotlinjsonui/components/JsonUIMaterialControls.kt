@@ -208,6 +208,15 @@ fun JsonUIIconButton(
  * not declared are material3's (Color.Unspecified, as ButtonDefaults.buttonColors takes them). [elevation] is the
  * resting elevation: [Dp.Unspecified] is material3's own, null none (the dynamic face draws a Button without a
  * declared shadow flat), a length that one.
+ *
+ * The press animation (JsonUIPress): [pressAnimate] / [pressAnimation] as the layout writes them (null: absent,
+ * Configuration.Button's defaults). A Button that moves shrinks on a graphics layer between [modifier] and
+ * [pressScaledModifier]: the margins, size, tag and alpha go in [modifier] and do not shrink (the touch area and
+ * the tag box keep their size); what should shrink with the Button, its declared shadow, goes in
+ * [pressScaledModifier]. Generated code and the dynamic face put the shadow there for a Button that writes
+ * `animate` or `animation`; a Button that writes neither keeps its shadow in [modifier], so with the app default
+ * turned on (Configuration.Button.pressAnimate) its shadow does not shrink. A Button that does not move is drawn
+ * as [modifier] then [pressScaledModifier], as before.
  */
 @Composable
 fun JsonUIButton(
@@ -225,13 +234,14 @@ fun JsonUIButton(
     elevation: Dp? = Dp.Unspecified,
     pressAnimate: Boolean? = null,
     pressAnimation: JsonUIPressAnimation? = null,
+    pressScaledModifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit,
 ) {
     // The press animation (JsonUIPress): absent attributes take Configuration.Button's defaults. A Button that
     // does not move is drawn exactly as before.
     val motion = JsonUIPress.resolve(pressAnimate, pressAnimation, JsonUIPressKind.Button)
     if (motion == null) {
-        MaterialButton(onClick, modifier, enabled, shape, containerColor, contentColor, disabledContainerColor,
+        MaterialButton(onClick, modifier.then(pressScaledModifier), enabled, shape, containerColor, contentColor, disabledContainerColor,
             disabledContentColor, border, contentPadding, interactionSource, elevation, content)
         return
     }
@@ -242,7 +252,8 @@ fun JsonUIButton(
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val press = rememberJsonUIPress(source, motion)
     val container = containerColor.takeOrElse { ButtonDefaults.buttonColors().containerColor }
-    MaterialButton(onClick, modifier.jsonUIPressScale(press), enabled, shape, jsonUIPressedColor(container, press),
+    MaterialButton(onClick, modifier.jsonUIPressScale(press).then(pressScaledModifier), enabled, shape,
+        jsonUIPressedColor(container, press),
         contentColor, disabledContainerColor, disabledContentColor, border, contentPadding, source, elevation, content)
 }
 

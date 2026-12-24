@@ -79,6 +79,19 @@ class JsonUIButtonPressTest {
     @Test fun reduceMotionKeepsAViewsSizeAndFadesIt() =
         assertEquals(1f to 0.8f, pressedValues(JsonUIPressKind.View, true))
 
+    @Test
+    fun thePressedColourStaysWithinOpaque() {
+        // A motion can give an opacity over 1 (registered, or a Scale made in code): the alpha is held to 0..1.
+        val source = MutableInteractionSource()
+        var values: JsonUIPressValues? = null
+        rule.setContent {
+            values = rememberJsonUIPress(source) { JsonUIPressFrame(1f, 3f, 0) }
+        }
+        rule.waitForIdle()
+        assertEquals(1f, jsonUIPressedColor(Color.Blue.copy(alpha = 0.6f), values).alpha)
+        assertEquals(Color.Unspecified, jsonUIPressedColor(Color.Unspecified, values))
+    }
+
     // --- the Button ---
 
     private fun pixelAt(tag: String, x: Int, y: Int): Color = rule.onNodeWithTag(tag).captureToImage().toPixelMap()[x, y]

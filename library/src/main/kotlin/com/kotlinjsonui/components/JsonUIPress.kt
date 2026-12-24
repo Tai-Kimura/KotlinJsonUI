@@ -72,7 +72,7 @@ object JsonUIPress {
      */
     fun register(name: String, motion: (JsonUIPressPhase) -> JsonUIPressFrame): Boolean {
         if (name.isBlank() || name in builtIn) {
-            debugOnce("refused:$name") { "press animation \"$name\" is a built-in name; not registered" }
+            logOnce("refused:$name") { "press animation \"$name\" is a built-in name; not registered" }
             return false
         }
         registry[name] = motion
@@ -116,7 +116,7 @@ object JsonUIPress {
             }
         }
         is JsonUIPressAnimation.Named -> registry[animation.name] ?: run {
-            debugOnce("missing:${animation.name}") {
+            logOnce("missing:${animation.name}") {
                 "press animation \"${animation.name}\" is not registered; the default animation is used"
             }
             // The fallback is the app's default; a default that names a missing motion is the built-in scale.
@@ -156,8 +156,6 @@ object JsonUIPress {
         }
     }
 
-    // Once per name and process. Not gated on a debug flag: the library's own BuildConfig.DEBUG is false in the
-    // published AAR whatever the app's build, and the once keeps a release log to one line.
     /**
      * An `animation` value as the generated attributes hold it (ButtonAttributes / ViewAttributes.animation): a
      * String, a Map of the object's keys, or a JsonElement. Null when absent or not an animation.
@@ -170,7 +168,9 @@ object JsonUIPress {
         else -> null
     }
 
-    private inline fun debugOnce(key: String, message: () -> String) {
+    // Once per name and process. Not gated on a debug flag: the library's own BuildConfig.DEBUG is false in the
+    // published AAR whatever the app's build, and the once keeps a release log to one line.
+    private inline fun logOnce(key: String, message: () -> String) {
         if (warned.add(key)) Log.w("KotlinJsonUI", message())
     }
 }
@@ -208,6 +208,10 @@ fun Modifier.jsonUIPressScale(press: JsonUIPressValues?): Modifier =
         scaleY = press.scale
     }
 
-/** [color] with its alpha multiplied by the pressed opacity; unspecified colours and a null [press] as they are. */
+/**
+ * [color] with its alpha multiplied by the pressed opacity, held to 0..1 (a registered motion or a Scale made in
+ * code can give more than 1); unspecified colours and a null [press] as they are.
+ */
 fun jsonUIPressedColor(color: Color, press: JsonUIPressValues?): Color =
-    if (press == null || !color.isSpecified) color else color.copy(alpha = color.alpha * press.opacity)
+    if (press == null || !color.isSpecified) color
+    else color.copy(alpha = (color.alpha * press.opacity).coerceIn(0f, 1f))
