@@ -127,7 +127,8 @@ object JsonUIPress {
 
     /**
      * An `animation` attribute as written: "scale", "none" or a registered name, or {type: "scale", scale, opacity,
-     * duration}. Null when absent or not one of these (the default is then used).
+     * duration}. Null when absent or not one of these (the default is then used). A binding (`@{…}`) is not read —
+     * the layout validator names it — and is null too, as the generated code takes it: it is not a name to look up.
      */
     fun parse(element: JsonElement?): JsonUIPressAnimation? {
         if (element == null || element.isJsonNull) return null
@@ -136,7 +137,7 @@ object JsonUIPress {
                 "" -> null
                 "scale" -> JsonUIPressAnimation.Scale()
                 "none" -> JsonUIPressAnimation.None
-                else -> JsonUIPressAnimation.Named(name)
+                else -> if (name.startsWith("@{") && name.endsWith("}")) null else JsonUIPressAnimation.Named(name)
             }
         }
         if (!element.isJsonObject) return null

@@ -143,6 +143,9 @@ class JsonUIPressResolveTest {
         assertNull(p("""{"scale":0.9}"""))
         assertNull(p("""{"type":"spin"}"""))
         assertNull(p("\"\""))
+        // a binding is not read (the validator names it), not a name that is missing
+        assertNull(p("\"@{motion}\""))
+        assertNull(JsonUIPress.parse("@{motion}" as Any))
         assertNull(JsonUIPress.parse(null as com.google.gson.JsonElement?))
         // as the generated attributes hold it
         assertEquals(JsonUIPressAnimation.Named("wobble"), JsonUIPress.parse("wobble" as Any))
