@@ -471,8 +471,8 @@ class DynamicPressAnimationTest {
     }
 
     /**
-     * The stages of a moving View, in order, as text. jsonui-cli's kjui spec (view_press_animation_spec,
-     * PRESSED_ORDER) holds the same table for the generated chain, so a change to either face's order turns one of
+     * The stages of a moving View, in order, as text. jsonui-cli's kjui spec (press_animation_places_spec,
+     * pressed_order) holds the same table for the generated chain, so a change to either face's order turns one of
      * the two red. "clip+border" is one row: this face clips before the border, the generated code draws the border
      * before the clip — the order inside it is a separate ticket (where the line is drawn), pinned on each side.
      */
