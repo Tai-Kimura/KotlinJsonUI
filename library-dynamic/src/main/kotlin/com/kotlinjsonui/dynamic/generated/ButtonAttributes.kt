@@ -15,6 +15,10 @@ data class ButtonAttributes(
     val accessibilityLabel: AttrValue<String>? = null,
     /** Whether screen readers are told this control is the selected one (iOS the .isSelected trait, Android semantics selected, web aria-pressed): a boolean or a binding, as with two buttons of which one is chosen. `false` tells nothing, on all three platforms (VoiceOver says nothing of a control that is not selected; the other two follow it). It takes effect where the control is one button to a screen reader: a Button, and a View or IconLabel whose onClick makes it one button (it holds no control of its own: the tap rule's button / combine shape, as accessibilityLabel's View). Elsewhere the build warns and nothing is told. Radio, CheckBox, Switch, Segment, TabView and SelectBox say their own state. */
     val accessibilitySelected: AttrValue<Boolean>? = null,
+    /** Whether the node shrinks while pressed (the press animation). Absent: the app's button default (iOS SwiftJsonUIConfiguration.shared.button.pressAnimate, true unless the app sets it, drawn as the button always was; Android Configuration.Button.pressAnimate, false; web rjui.config.json button.pressAnimate, false). false: neither the shrink nor the pressed opacity; the colour feedback (tapBackground, highlightColor) stays. Writing `animation` without `animate` means true. The touch area does not shrink with the node. With reduce motion on (iOS Reduce Motion, Android remove animations / animator duration scale 0, web prefers-reduced-motion) the node does not shrink; the pressed opacity and the colours stay. A disabled node (enabled: false, or a canTap gate that is false) does not move. */
+    val animate: Boolean? = null,
+    /** How the node changes while pressed. A string: "scale", "none", or a name the app registered (one registry for Button and View: iOS SwiftJsonUIConfiguration.shared.registerPressAnimation, Android Configuration.registerPressAnimation, web rjui.config.json pressAnimations). An object: {type: "scale"} (type is required in the object) with its numbers. Absent: the app's default animation for the node's kind. An unregistered name falls back to that default (logged once in DEBUG; one build warning on the web). "none" does not move or fade the node, even with animate: true. Bindings are not read. [accepts: string | object] */
+    val animation: Any? = null,
     /** HTML button type */
     val buttonType: AttrEnum<ButtonType>? = null,
     /** Button configuration (iOS 15+) */
@@ -90,6 +94,13 @@ data class ButtonAttributes(
         }
     }
 
+    object Animation {
+        object Type {
+            /** The spellings `animation.type` is declared as — case-sensitive. */
+            val declaredSpellings: List<String> = listOf("scale", "none")
+        }
+    }
+
     object PartialAttributes {
         object LineBreakMode {
             /** The spellings `partialAttributes.lineBreakMode` is declared as — case-sensitive. */
@@ -115,6 +126,8 @@ data class ButtonAttributes(
         val declaredAttributes: Set<String> = CommonAttributes.declaredAttributes + setOf(
             "accessibilityLabel",
             "accessibilitySelected",
+            "animate",
+            "animation",
             "buttonType",
             "config",
             "disabledFontColor",
@@ -158,6 +171,8 @@ data class ButtonAttributes(
             common = CommonAttributes.parse(json, canonicalOnly),
             accessibilityLabel = AttrCoerce.attrValue(AttrCoerce.lookup(json, "accessibilityLabel", listOf("contentDescription"), canonicalOnly)) { AttrCoerce.string(it) },
             accessibilitySelected = AttrCoerce.attrValue(AttrCoerce.lookup(json, "accessibilitySelected")) { AttrCoerce.boolean(it) },
+            animate = AttrCoerce.boolean(AttrCoerce.lookup(json, "animate")),
+            animation = AttrCoerce.lookup(json, "animation"),
             buttonType = parseButtonType(AttrCoerce.lookup(json, "buttonType")),
             config = AttrCoerce.obj(AttrCoerce.lookup(json, "config")),
             disabledFontColor = AttrCoerce.attrValue(AttrCoerce.lookup(json, "disabledFontColor")) { AttrCoerce.string(it) },
