@@ -84,7 +84,7 @@ data class CommonAttributes(
     val confirmationDialog: Map<String, Any?>? = null,
     /** Corner radius (can be data binding). Unwritten, a Button, TextField or TextView draws square corners (0) and a SelectBox 8 on every platform (the requester's ruling 2026-11-15); the default is fixed by the library, not by an app setting. */
     val cornerRadius: AttrValue<Double>? = null,
-    /** Data model definitions for binding: an array of declarations ({name, class, defaultValue}). On an include node an array is declarations merged into the included layout's, and an object is a map laid over the including layout's data for the included layout, after `shared_data` — `data` wins on a key both set (see `include`). */
+    /** Data model definitions for binding: an array of declarations ({name, class, defaultValue}). A declaration that only hand-written code reads (the generated Data must still declare it for that code to get the value) may write "usedInCode": true: the build then does not warn that it is never used in the layout. Only the JSON true counts (false, a string or a number is the same as leaving it out); the item is checked and generated as any other, and the generated code is the same with or without the key. On an include node an array is declarations merged into the included layout's, and an object is a map laid over the including layout's data for the included layout, after `shared_data` — `data` wins on a key both set (see `include`). */
     val data: List<Any?>? = null,
     /** Default background color - hex string or color name from colors.json (binding supported) */
     val defaultBackground: AttrValue<String>? = null,

@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      JSONUI_CLI_MANIFEST_REF: 4a8b311a9f2212794ccafcafdb8be7bbcdb9a97d # jsonui-cli release/2.6.26 (= 4a8b311a9, tagged v2.6.26 later): Button and View animate / animation (the press animation)
+      JSONUI_CLI_MANIFEST_REF: 127acefd943c174ec78e12e0a7d45b2766635e25 # jsonui-cli release/2.6.28 (on v2.6.28 later): the pager kjui generates for a cut scroll (GeneratedPager.kt)
     steps:
       - uses: actions/checkout@v4
       - name: Verify sha256 against pinned manifest
@@ -171,6 +171,9 @@ jobs:
               # canon jsonui-test-runner specs/vectors/initial-state-coercion.json.
               ("library/src/test/resources/initial_state_coercion_vectors.json",
                "shared/core/initial_state_coercion_vectors.json"),
+              # The pager kjui generates, run on real Compose (PagerInterruptedScrollTest).
+              ("library-dynamic/src/test/kotlin/com/kotlinjsonui/generated/GeneratedPager.kt",
+               "kjui_tools/spec/fixtures/kotlin/GeneratedPager.kt"),
           ]
           # Same three exit codes as the step above: 0 compared and agreed,
           # 1 compared and diverged, 2 could not compare.
