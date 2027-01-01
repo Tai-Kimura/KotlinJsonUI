@@ -7,6 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.ScrollState
@@ -78,7 +79,11 @@ import com.kotlinjsonui.data.CollectionDataSource
 import com.kotlinjsonui.data.CollectionDataSection
 import com.kotlinjsonui.data.IdentifiedCellItem
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.snapshotFlow
 
 /**
@@ -1354,18 +1359,45 @@ class DynamicCollectionComponent {
             // jsonui-cli 1.9.6; through 1.9.5 it had no guard and stopped short
             // the same way (this comment said it tolerated the echo — measured,
             // it did not).
-            val programmaticScroll = remember { mutableStateOf(false) }
-            suspend fun scrollProgrammatically(scroll: suspend () -> Unit) {
-                val from = pagerState.currentPage
-                programmaticScroll.value = true
+            //
+            // programmaticScroll names the leg whose scroll is in flight, and
+            // that leg alone tells the landing: to the callback if it is not
+            // the page last told (pageTold). A scroll is cut in two ways
+            // (kjui-paging-collection-interrupted-tab-animation-stays-between-
+            // pages; through 2.69.0 both released the flag and told nothing,
+            // which left the pager between two pages, or on a page the bound
+            // one is not). Its own coroutine is cancelled (the bound page
+            // changed, the next landing): it leaves the flag as it is, and the
+            // scroll that replaces it takes it. Or a finger, or the other leg,
+            // takes the pager: it waits for the pager to rest. A drag and the
+            // fling after it are two scrolls, with a moment between them that
+            // is neither, so a rest is one that lasts a frame.
+            val programmaticScroll = remember { mutableStateOf<String?>(null) }
+            val pageTold = remember { mutableStateOf(pagerState.currentPage) }
+            fun tell(page: Int) {
+                if (page == pageTold.value) return
+                pageTold.value = page
+                currentOnPageChanged?.invoke(page)
+            }
+            suspend fun scrollProgrammatically(leg: String, scroll: suspend () -> Unit) {
+                programmaticScroll.value = leg
                 try {
+                    // animateScrollToPage to the page the pager is exactly on returns at once and stops nothing.
+                    pagerState.stopScroll()
                     scroll()
-                } finally {
-                    programmaticScroll.value = false
+                } catch (e: CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                    do {
+                        if (programmaticScroll.value != leg) return
+                        snapshotFlow { pagerState.isScrollInProgress }.first { !it }
+                        withFrameNanos { }
+                    } while (pagerState.isScrollInProgress)
                 }
+                if (programmaticScroll.value != leg) return
+                programmaticScroll.value = null
                 val landed = pagerState.currentPage
                 if (currentPageProp != null && currentBoundPage != landed) runtimeWriter?.invoke(currentPageProp, landed)
-                if (landed != from) currentOnPageChanged?.invoke(landed)
+                tell(landed)
             }
 
             // scrollTo: the page is the cell the value names, counted across
@@ -1380,21 +1412,24 @@ class DynamicCollectionComponent {
                     is ScrollCell.Cell -> named.index
                 }?.takeIf { it in 0 until pageCount }
             }) { page ->
-                scrollProgrammatically {
+                scrollProgrammatically("scrollTo") {
                     if (scrollAnimatedOf(a, data)) pagerState.animateScrollToPage(page) else pagerState.scrollToPage(page)
                 }
             }
 
-            // Sync data binding -> pager.
-            if (boundPage != null) {
-                LaunchedEffect(boundPage) {
-                    val target = boundPage.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
-                    if (pagerState.currentPage != target) {
-                        scrollProgrammatically { pagerState.animateScrollToPage(target) }
-                    } else if (boundPage != target) {
-                        // (a bound page implies currentPageProp: boundPage is read from it)
-                        runtimeWriter?.invoke(currentPageProp, target)
-                    }
+            // Sync data binding -> pager. A scroll that was cut is taken over,
+            // wherever the pager is: `currentPage` is the target again before
+            // the pager is back on it. A bound page that goes away (the data
+            // holds none) in its own scroll brings the pager to rest on the
+            // page it is at; a scrollTo's goes on.
+            LaunchedEffect(boundPage) {
+                val cut = programmaticScroll.value
+                if (boundPage == null && cut != "currentPage") return@LaunchedEffect
+                val target = (boundPage ?: pagerState.currentPage).coerceIn(0, (pageCount - 1).coerceAtLeast(0))
+                if (pagerState.currentPage != target || cut != null) {
+                    scrollProgrammatically("currentPage") { pagerState.animateScrollToPage(target) }
+                } else if (currentPageProp != null && boundPage != target) {
+                    runtimeWriter?.invoke(currentPageProp, target)
                 }
             }
 
@@ -1405,10 +1440,12 @@ class DynamicCollectionComponent {
             // change" (pager-page-change-callback-initial-call-differs-by-platform).
             if ((currentPageProp != null && runtimeWriter != null) || onPageChanged != null) {
                 LaunchedEffect(pagerState) {
+                    // Pages turned before there was anyone to tell (a handler the data holds only later) count as told.
+                    if (programmaticScroll.value == null) pageTold.value = pagerState.currentPage
                     snapshotFlow { pagerState.currentPage }.drop(1).collect { page ->
-                        if (!programmaticScroll.value) {
+                        if (programmaticScroll.value == null) {
                             if (currentPageProp != null) runtimeWriter?.invoke(currentPageProp, page)
-                            currentOnPageChanged?.invoke(page)
+                            tell(page)
                         }
                     }
                 }

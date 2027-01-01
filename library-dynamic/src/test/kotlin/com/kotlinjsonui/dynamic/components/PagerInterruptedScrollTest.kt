@@ -1,0 +1,410 @@
+package com.kotlinjsonui.dynamic.components
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.dp
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import com.kotlinjsonui.data.CollectionDataSection
+import com.kotlinjsonui.data.CollectionDataSource
+import com.kotlinjsonui.dynamic.DynamicLayoutLoader
+import com.kotlinjsonui.dynamic.DynamicRuntimeScope
+import com.kotlinjsonui.dynamic.DynamicView
+import com.kotlinjsonui.generated.GeneratedPager
+import com.kotlinjsonui.generated.GeneratedPagerData
+import com.kotlinjsonui.generated.GeneratedPagerViewModel
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import kotlin.math.abs
+
+/**
+ * A paging Collection whose programmatic scroll is interrupted (jsonui-cli ticket
+ * kjui-paging-collection-interrupted-tab-animation-stays-between-pages), on both faces: Dynamic's pager, and the pager
+ * kjui generates (GeneratedPager.kt, the generator's own output). Whatever cuts the scroll — another bound page, a
+ * scrollTo, a finger, the pages going away — the pager rests ON a page, the bound page is the page it shows, and the
+ * page-change handler hears the landing once if it is not the page last told, and nothing if it is.
+ *
+ * Each case is cut after 1 to [FRAMES] frames of the animation, because what goes wrong depends on where it is cut:
+ * before the middle of a page, in the frame that crosses it, or after it. The pager's state is its own, so the place is
+ * read from the cells as they are drawn.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+abstract class PagerInterruptedScrollTest {
+
+    @get:Rule
+    val rule = createComposeRule()
+
+    /** The page the ViewModel holds (null: it has none yet): a tab sets it, and the page-change handler does. */
+    protected var page by mutableStateOf<Int?>(0)
+    private var target by mutableStateOf<Any>("")
+    private var pages by mutableStateOf(PAGES)
+    private var run by mutableStateOf(0)
+
+    /** The bound page as the layout reads it, the pager's write-back included. */
+    protected var bound: Int? = null
+    protected val calls = mutableListOf<Int>()
+
+    /** Whether the pages going away take the pager with them. */
+    protected abstract val remakesThePager: Boolean
+
+    /** The pager under test, its page-change handler [onPage]; it keeps [bound]. */
+    @Composable
+    protected abstract fun Pager(items: CollectionDataSource, target: Any, onPage: (Int) -> Unit)
+
+    protected fun items(count: Int) = CollectionDataSource(
+        sections = listOf(
+            CollectionDataSection(
+                cells = CollectionDataSection.CellData("pager_interrupt_cell", List(count) { mapOf<String, Any>("title" to "p$it") })
+            )
+        )
+    )
+
+    private fun show() {
+        val onPage: (Int) -> Unit = {
+            calls += it
+            page = it
+        }
+        rule.setContent {
+            key(run) { Box(Modifier.size(WIDTH.dp, 120.dp)) { Pager(items(pages), target, onPage) } }
+        }
+        rule.waitForIdle()
+    }
+
+    /** Where the pager is, in pages: 1.25 is a quarter of the way from page 1 to page 2. */
+    private fun position(): Float {
+        val width = WIDTH * rule.density.density
+        return (0 until pages).flatMap { i ->
+            rule.onAllNodesWithText("p$i").fetchSemanticsNodes().filter { it.layoutInfo.isPlaced }
+                .map { i - (it.positionInRoot.x + it.size.width / 2f - width / 2f) / width }
+        }.also { assertTrue("a cell is drawn", it.isNotEmpty()) }.first()
+    }
+
+    protected fun set(change: () -> Unit) {
+        rule.runOnUiThread {
+            change()
+            Snapshot.sendApplyNotifications()
+        }
+        rule.waitForIdle()
+    }
+
+    private fun tab(to: Int) = set { page = to }
+    private fun scrollTo(cell: Int) = set { target = cell }
+
+    private fun frames(count: Int) = repeat(count) {
+        rule.mainClock.advanceTimeByFrame()
+        rule.waitForIdle()
+    }
+
+    /** A finger down at [from] that moves by each [dx], rests there for [hold] ms and lets go. */
+    private fun drag(from: Float, vararg dx: Float, hold: Long = 200) {
+        val pager = rule.onNodeWithTag("pager")
+        pager.performTouchInput {
+            down(Offset(from, 60f))
+            dx.forEach { moveBy(Offset(it, 0f)) }
+        }
+        rule.mainClock.advanceTimeBy(hold)
+        pager.performTouchInput { up() }
+    }
+
+    private fun rest() {
+        rule.mainClock.advanceTimeBy(5_000)
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+    }
+
+    private fun fresh() {
+        rule.mainClock.autoAdvance = true
+        rule.runOnUiThread {
+            page = 0
+            target = ""
+            pages = PAGES
+            run++
+        }
+        rule.waitForIdle()
+        calls.clear()
+        rule.mainClock.autoAdvance = false
+    }
+
+    /** What is wrong with the pager at rest, [told] the calls it should have made (null: the landing, if it moved off page 0). */
+    private fun faults(want: Int?, told: List<Int>?): List<String> {
+        val at = position()
+        val shown = Math.round(at)
+        return listOfNotNull(
+            "between pages (${"%.2f".format(at)})".takeIf { abs(at - shown) > 0.01f },
+            "bound $bound, shows $shown".takeIf { bound != shown },
+            "wrong page".takeIf { want != null && shown != want },
+            "told $calls".takeIf { calls != (told ?: listOf(shown).filter { it != 0 }) },
+        )
+    }
+
+    /**
+     * Starts a scroll from page 0 with [start], cuts it with [cut] after each number of frames, and lets it come to
+     * rest. [want] is the page it must rest on; null: whichever the finger left it on. [told] as in [faults].
+     */
+    protected fun sweep(want: Int?, start: () -> Unit, told: List<Int>? = null, after: () -> List<String> = { emptyList() }, cut: () -> Unit) {
+        show()
+        val wrong = mutableListOf<String>()
+        val places = mutableListOf<Float>()
+        for (count in 1..FRAMES) {
+            fresh()
+            start()
+            frames(count)
+            val at = position()
+            places += at
+            cut()
+            rest()
+            val faults = faults(want, told) + after()
+            println("PAGER ${javaClass.simpleName} want=$want cut after $count frames at ${"%.2f".format(at)}: bound $bound told $calls ${faults.ifEmpty { listOf("ok") }}")
+            if (faults.isNotEmpty()) wrong += "cut after $count frames at ${"%.2f".format(at)}: ${faults.joinToString()}"
+        }
+        // The cuts fell inside the scroll, before a page's middle and past it.
+        assertTrue("cut before a middle: $places", places.any { it % 1f in 0.01f..0.49f })
+        assertTrue("cut past a middle: $places", places.any { it % 1f in 0.51f..0.99f })
+        assertEquals("${wrong.size} of $FRAMES cuts\n${wrong.joinToString("\n")}\n", 0, wrong.size)
+    }
+
+    /** An ordinary swipe to the next page, after the case: one call. A quiet flag left behind makes it none. */
+    protected fun aSwipeIsToldOnce(): List<String> {
+        calls.clear()
+        val next = bound!! + 1
+        rule.onNodeWithTag("pager").performTouchInput { swipeLeft() }
+        rule.waitForIdle()
+        return faults(next, listOf(next)).map { "then a swipe: $it" }
+    }
+
+    // --- another bound page ---
+
+    @Test
+    fun aTabBackToThePageItLeft() = sweep(want = 0, start = { tab(1) }) { tab(0) }
+
+    @Test
+    fun aTabToAThirdPage() = sweep(want = 2, start = { tab(1) }) { tab(2) }
+
+    @Test
+    fun aTabBackFromAFarPage() = sweep(want = 0, start = { tab(3) }) { tab(0) }
+
+    @Test
+    fun aTabToThePageItIsPassing() = sweep(want = 2, start = { tab(3) }) { tab(2) }
+
+    // --- a finger ---
+
+    @Test
+    fun aFingerThatDragsItBack() = sweep(want = null, start = { tab(1) }) { drag(50f, 30f, 150f) }
+
+    @Test
+    fun aFingerThatStopsItOnTheWay() = sweep(want = null, start = { tab(3) }) { drag(50f, 30f, 5f) }
+
+    @Test
+    fun aFingerThatCarriesItOn() = sweep(want = null, start = { tab(1) }) { drag(250f, -30f, -60f) }
+
+    @Test
+    fun aFingerThatFlingsItOn() = sweep(want = null, start = { tab(1) }) { drag(250f, -30f, -30f, hold = 0) }
+
+    /** A scrollTo that comes while the finger holds the pager: two scrolls wait for the finger, and one of them tells. */
+    @Test
+    fun aScrollToWhileAFingerHoldsIt() = sweep(want = null, start = { tab(1) }, after = ::aSwipeIsToldOnce) {
+        val pager = rule.onNodeWithTag("pager")
+        pager.performTouchInput {
+            down(Offset(50f, 60f))
+            moveBy(Offset(30f, 0f))
+            moveBy(Offset(5f, 0f))
+        }
+        frames(2)
+        scrollTo(2)
+        frames(2)
+        pager.performTouchInput { up() }
+    }
+
+    // --- scrollTo, which shares the scroll ---
+
+    @Test
+    fun aTabDuringAScrollTo() = sweep(want = 1, start = { scrollTo(3) }) { tab(1) }
+
+    @Test
+    fun aScrollToDuringATab() = sweep(want = 1, start = { tab(3) }) { scrollTo(1) }
+
+    @Test
+    fun aScrollToBackDuringATab() = sweep(want = 0, start = { tab(1) }) { scrollTo(0) }
+
+    @Test
+    fun aScrollToDuringAScrollTo() = sweep(want = 0, start = { scrollTo(3) }) { scrollTo(0) }
+
+    /** A value that names no cell leaves the scroll in flight alone, and quiet. */
+    @Test
+    fun aScrollToOutOfRangeDuringATab() = sweep(want = 3, start = { tab(3) }) { scrollTo(99) }
+
+    @Test
+    fun aScrollToOutOfRangeDuringAScrollTo() = sweep(want = 3, start = { scrollTo(3) }) { scrollTo(99) }
+
+    // --- the pages ---
+
+    /**
+     * Dynamic draws no pager for no pages, and a new one on the bound page (an appearance, which is told to no one);
+     * the generated pager stays, and is on page 0 of none. Either way the next swipe is told.
+     */
+    @Test
+    fun thePagesGoAndComeBack() = sweep(
+        want = null, start = { tab(1) }, told = emptyList<Int>().takeIf { remakesThePager }, after = ::aSwipeIsToldOnce
+    ) {
+        set { pages = 0 }
+        frames(5)
+        set { pages = PAGES }
+    }
+
+    @Test
+    fun morePagesDuringAScrollTo() = sweep(want = 3, start = { scrollTo(3) }) { set { pages = PAGES + 2 } }
+
+    // --- not interrupted ---
+
+    @Test
+    fun aFarScrollThenASwipe() {
+        show()
+        rule.mainClock.autoAdvance = false
+        tab(2)
+        rest()
+        assertEquals(emptyList<String>(), faults(2, listOf(2)) + aSwipeIsToldOnce())
+    }
+
+    /**
+     * A finger takes page 1 past its middle (told, and written back) and flicks back: the fling is the finger's, and
+     * lands on 0. The write-back must not start a scroll of its own between the drag and the fling.
+     */
+    @Test
+    fun aFlickBackPastTheMiddle() {
+        show()
+        for (hold in 0..3) {
+            fresh()
+            val pager = rule.onNodeWithTag("pager")
+            pager.performTouchInput { down(Offset(280f, 60f)) }
+            repeat(9) { pager.performTouchInput { moveBy(Offset(-25f, 0f)) } }
+            frames(hold)
+            assertTrue("past the middle: ${position()}", position() > 0.5f)
+            repeat(3) { pager.performTouchInput { moveBy(Offset(15f, 0f)) } }
+            pager.performTouchInput { up() }
+            rest()
+            println("PAGER ${javaClass.simpleName} flick hold=$hold bound $bound told $calls at ${position()}")
+            assertEquals("held $hold frames", emptyList<String>(), faults(0, listOf(1, 0)))
+        }
+    }
+
+    /** The same flick in one burst: the write-back of page 1 and the finger's end fall in one frame. */
+    @Test
+    fun aFlickBackInOneBurst() {
+        show()
+        val wrong = mutableListOf<String>()
+        for (back in 1..6) for (past in 7..9) {
+            fresh()
+            rule.onNodeWithTag("pager").performTouchInput {
+                down(Offset(280f, 60f))
+                repeat(past) { moveBy(Offset(-25f, 0f)) }
+                repeat(back) { moveBy(Offset(8f, 0f)) }
+                up()
+            }
+            rest()
+            val at = position()
+            println("PAGER ${javaClass.simpleName} burst past=$past back=$back bound $bound told $calls at $at")
+            val landed = Math.round(at)
+            val told = if (landed == 0) listOf(listOf(), listOf(1, 0)) else listOf(listOf(1))
+            if (abs(at - landed) > 0.01f || bound != landed || calls !in told) wrong += "past=$past back=$back: at $at bound $bound told $calls"
+        }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    protected companion object {
+        const val WIDTH = 300
+        const val PAGES = 4
+        const val FRAMES = 14
+    }
+}
+
+class DynamicPagerInterruptedScrollTest : PagerInterruptedScrollTest() {
+    override val remakesThePager = true
+
+    private fun json(text: String): JsonObject = JsonParser.parseString(text).asJsonObject
+
+    @Suppress("UNCHECKED_CAST")
+    private fun rawLayouts(): MutableMap<String, JsonObject?> =
+        DynamicLayoutLoader::class.java.getDeclaredField("rawLayoutCache").apply { isAccessible = true }
+            .get(DynamicLayoutLoader) as MutableMap<String, JsonObject?>
+
+    @Before
+    fun setUp() {
+        DynamicLayoutLoader.clearCache()
+        rawLayouts()["pager_interrupt_cell"] = json("""{"type":"Label","text":"@{title}"}""")
+    }
+
+    @After
+    fun tearDown() = DynamicLayoutLoader.clearCache()
+
+    private val layout = json(
+        """{"type":"Collection","id":"pager","layout":"horizontal","paging":true,"width":$WIDTH,"height":120,
+           "currentPage":"@{currentPage}","onValueChange":"@{onPage}","scrollTo":"@{target}","items":"@{items}",
+           "sections":[{"cell":"pager_interrupt_cell"}]}"""
+    )
+
+    @Composable
+    override fun Pager(items: CollectionDataSource, target: Any, onPage: (Int) -> Unit) {
+        val own = mapOf("onPage" to onPage, "target" to target, "items" to items)
+        DynamicRuntimeScope(page?.let { own + ("currentPage" to it) } ?: own) { data ->
+            bound = data["currentPage"] as Int?
+            DynamicView(json = layout, data = data)
+        }
+    }
+
+    /** No bound page, and a handler the data holds only later: the swipe back to the page it first showed is told. */
+    @Test
+    fun aHandlerSetLaterHearsTheSwipeBack() {
+        val unbound = layout.deepCopy().apply { remove("currentPage") }
+        var handler by mutableStateOf<((Int) -> Unit)?>(null)
+        val cells = items(PAGES)
+        rule.setContent {
+            val data = mapOf<String, Any>("items" to cells, "target" to "")
+            Box(Modifier.size(WIDTH.dp, 120.dp)) { DynamicView(json = unbound, data = handler?.let { data + ("onPage" to it) } ?: data) }
+        }
+        rule.onNodeWithTag("pager").performTouchInput { swipeLeft() }
+        rule.waitForIdle()
+        set { handler = { calls += it } }
+        rule.onNodeWithTag("pager").performTouchInput { swipeRight() }
+        rule.waitForIdle()
+        assertEquals(listOf(0), calls)
+    }
+
+    /** The bound page goes away in mid-scroll (the data holds none): it rests on a page, and the next swipe is told. */
+    @Test
+    fun theBoundPageGoesAway() = sweep(want = null, start = { set { page = 1 } }, after = ::aSwipeIsToldOnce) { set { page = null } }
+}
+
+class GeneratedPagerInterruptedScrollTest : PagerInterruptedScrollTest() {
+    override val remakesThePager = false
+    private val viewModel = GeneratedPagerViewModel { updates -> page = updates["currentPage"] as Int }
+
+    @Composable
+    override fun Pager(items: CollectionDataSource, target: Any, onPage: (Int) -> Unit) {
+        bound = page
+        GeneratedPager(GeneratedPagerData(page!!, items, target, onPage), viewModel)
+    }
+}
