@@ -1371,16 +1371,20 @@ class DynamicCollectionComponent {
             // scroll that replaces it takes it. Or a finger, or the other leg,
             // takes the pager: it waits for the pager to rest. A drag and the
             // fling after it are two scrolls, with a moment between them that
-            // is neither, so a rest is one that lasts a frame.
+            // is neither, so a rest is one that lasts a frame. A finger that
+            // leaves the pager off the bound page is told even on the page
+            // last told: a ViewModel that keeps its own page, or a view with
+            // no write-back, has no other way to hear of it.
             val programmaticScroll = remember { mutableStateOf<String?>(null) }
             val pageTold = remember { mutableStateOf(pagerState.currentPage) }
-            fun tell(page: Int) {
-                if (page == pageTold.value) return
+            fun tell(page: Int, anyway: Boolean = false) {
+                if (page == pageTold.value && !anyway) return
                 pageTold.value = page
                 currentOnPageChanged?.invoke(page)
             }
             suspend fun scrollProgrammatically(leg: String, scroll: suspend () -> Unit) {
                 programmaticScroll.value = leg
+                var byFinger = false
                 try {
                     // animateScrollToPage to the page the pager is exactly on returns at once and stops nothing.
                     pagerState.stopScroll()
@@ -1392,12 +1396,15 @@ class DynamicCollectionComponent {
                         snapshotFlow { pagerState.isScrollInProgress }.first { !it }
                         withFrameNanos { }
                     } while (pagerState.isScrollInProgress)
+                    byFinger = true
                 }
                 if (programmaticScroll.value != leg) return
                 programmaticScroll.value = null
                 val landed = pagerState.currentPage
+                // (Read before the write-back, which makes them agree.)
+                val offBound = currentBoundPage != null && currentBoundPage != landed
                 if (currentPageProp != null && currentBoundPage != landed) runtimeWriter?.invoke(currentPageProp, landed)
-                tell(landed)
+                tell(landed, anyway = byFinger && offBound)
             }
 
             // scrollTo: the page is the cell the value names, counted across

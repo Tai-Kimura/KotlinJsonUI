@@ -44,7 +44,8 @@ import kotlin.math.abs
  * kjui-paging-collection-interrupted-tab-animation-stays-between-pages), on both faces: Dynamic's pager, and the pager
  * kjui generates (GeneratedPager.kt, the generator's own output). Whatever cuts the scroll — another bound page, a
  * scrollTo, a finger, the pages going away — the pager rests ON a page, the bound page is the page it shows, and the
- * page-change handler hears the landing once if it is not the page last told, and nothing if it is.
+ * page-change handler hears the landing once if it is not the page last told, and nothing if it is — unless a finger left
+ * it off the bound page: a ViewModel that keeps its own page has to hear that the one it asked for did not come.
  *
  * Each case is cut after 1 to [FRAMES] frames of the animation, because what goes wrong depends on where it is cut:
  * before the middle of a page, in the frame that crosses it, or after it. The pager's state is its own, so the place is
@@ -120,7 +121,7 @@ abstract class PagerInterruptedScrollTest {
     }
 
     /** A finger down at [from] that moves by each [dx], rests there for [hold] ms and lets go. */
-    private fun drag(from: Float, vararg dx: Float, hold: Long = 200) {
+    protected fun drag(from: Float, vararg dx: Float, hold: Long = 200) {
         val pager = rule.onNodeWithTag("pager")
         pager.performTouchInput {
             down(Offset(from, 60f))
@@ -164,8 +165,9 @@ abstract class PagerInterruptedScrollTest {
     /**
      * Starts a scroll from page 0 with [start], cuts it with [cut] after each number of frames, and lets it come to
      * rest. [want] is the page it must rest on; null: whichever the finger left it on. [told] as in [faults].
+     * [finger]: a finger cuts it, so a landing off the bound page (the one the scroll was for) is told, page 0 too.
      */
-    protected fun sweep(want: Int?, start: () -> Unit, told: List<Int>? = null, after: () -> List<String> = { emptyList() }, cut: () -> Unit) {
+    protected fun sweep(want: Int?, start: () -> Unit, told: List<Int>? = null, finger: Boolean = false, after: () -> List<String> = { emptyList() }, cut: () -> Unit) {
         show()
         val wrong = mutableListOf<String>()
         val places = mutableListOf<Float>()
@@ -177,7 +179,7 @@ abstract class PagerInterruptedScrollTest {
             places += at
             cut()
             rest()
-            val faults = faults(want, told) + after()
+            val faults = faults(want, if (finger) listOf(Math.round(position())) else told) + after()
             println("PAGER ${javaClass.simpleName} want=$want cut after $count frames at ${"%.2f".format(at)}: bound $bound told $calls ${faults.ifEmpty { listOf("ok") }}")
             if (faults.isNotEmpty()) wrong += "cut after $count frames at ${"%.2f".format(at)}: ${faults.joinToString()}"
         }
@@ -213,20 +215,20 @@ abstract class PagerInterruptedScrollTest {
     // --- a finger ---
 
     @Test
-    fun aFingerThatDragsItBack() = sweep(want = null, start = { tab(1) }) { drag(50f, 30f, 150f) }
+    fun aFingerThatDragsItBack() = sweep(want = null, finger = true, start = { tab(1) }) { drag(50f, 30f, 150f) }
 
     @Test
-    fun aFingerThatStopsItOnTheWay() = sweep(want = null, start = { tab(3) }) { drag(50f, 30f, 5f) }
+    fun aFingerThatStopsItOnTheWay() = sweep(want = null, finger = true, start = { tab(3) }) { drag(50f, 30f, 5f) }
 
     @Test
-    fun aFingerThatCarriesItOn() = sweep(want = null, start = { tab(1) }) { drag(250f, -30f, -60f) }
+    fun aFingerThatCarriesItOn() = sweep(want = null, finger = true, start = { tab(1) }) { drag(250f, -30f, -60f) }
 
     @Test
-    fun aFingerThatFlingsItOn() = sweep(want = null, start = { tab(1) }) { drag(250f, -30f, -30f, hold = 0) }
+    fun aFingerThatFlingsItOn() = sweep(want = null, finger = true, start = { tab(1) }) { drag(250f, -30f, -30f, hold = 0) }
 
     /** A scrollTo that comes while the finger holds the pager: two scrolls wait for the finger, and one of them tells. */
     @Test
-    fun aScrollToWhileAFingerHoldsIt() = sweep(want = null, start = { tab(1) }, after = ::aSwipeIsToldOnce) {
+    fun aScrollToWhileAFingerHoldsIt() = sweep(want = null, finger = true, start = { tab(1) }, after = ::aSwipeIsToldOnce) {
         val pager = rule.onNodeWithTag("pager")
         pager.performTouchInput {
             down(Offset(50f, 60f))
@@ -238,6 +240,10 @@ abstract class PagerInterruptedScrollTest {
         frames(2)
         pager.performTouchInput { up() }
     }
+
+    /** A finger that brings a scrollTo back to the bound page: nothing the ViewModel holds is wrong, and nothing is told. */
+    @Test
+    fun aFingerThatDragsAScrollToBack() = sweep(want = null, start = { scrollTo(1) }) { drag(50f, 30f, 150f) }
 
     // --- scrollTo, which shares the scroll ---
 
@@ -381,13 +387,28 @@ class DynamicPagerInterruptedScrollTest : PagerInterruptedScrollTest() {
            "sections":[{"cell":"pager_interrupt_cell"}]}"""
     )
 
+    /** False: a DynamicView outside a DynamicRuntimeScope, which has nowhere to write the page back to. */
+    private var writesBack = true
+
     @Composable
     override fun Pager(items: CollectionDataSource, target: Any, onPage: (Int) -> Unit) {
         val own = mapOf("onPage" to onPage, "target" to target, "items" to items)
+        if (!writesBack) {
+            bound = page
+            DynamicView(json = layout, data = own + ("currentPage" to page!!))
+            return
+        }
         DynamicRuntimeScope(page?.let { own + ("currentPage" to it) } ?: own) { data ->
             bound = data["currentPage"] as Int?
             DynamicView(json = layout, data = data)
         }
+    }
+
+    /** With no write-back the handler is the only way the bound page comes to agree. */
+    @Test
+    fun aFingerThatDragsItBackWithNoWriteBack() {
+        writesBack = false
+        sweep(want = null, start = { set { page = 1 } }, finger = true) { drag(50f, 30f, 150f) }
     }
 
     /** No bound page, and a handler the data holds only later: the swipe back to the page it first showed is told. */
