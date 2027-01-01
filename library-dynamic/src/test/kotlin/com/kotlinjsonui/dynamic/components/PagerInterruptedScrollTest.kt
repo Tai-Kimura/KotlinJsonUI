@@ -275,6 +275,21 @@ abstract class PagerInterruptedScrollTest {
         set { pages = PAGES }
     }
 
+    /** The same in a scrollTo, whose bound page is 0 all along: nothing but the offset is left to say it is between pages. */
+    private fun thePagesGoAndComeBackDuringAScrollTo(gone: Int) = sweep(
+        want = null, start = { scrollTo(3) }, told = emptyList<Int>().takeIf { remakesThePager }, after = ::aSwipeIsToldOnce
+    ) {
+        set { pages = 0 }
+        frames(gone)
+        set { pages = PAGES }
+    }
+
+    @Test
+    fun thePagesGoAndComeBackAFrameLaterDuringAScrollTo() = thePagesGoAndComeBackDuringAScrollTo(gone = 1)
+
+    @Test
+    fun thePagesGoAndComeBackLaterDuringAScrollTo() = thePagesGoAndComeBackDuringAScrollTo(gone = 5)
+
     @Test
     fun morePagesDuringAScrollTo() = sweep(want = 3, start = { scrollTo(3) }) { set { pages = PAGES + 2 } }
 
