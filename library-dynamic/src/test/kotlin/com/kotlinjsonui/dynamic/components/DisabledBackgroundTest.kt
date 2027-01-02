@@ -31,7 +31,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * disabledBackground is the background while `enabled` is false, fixed or bound, on a View (and every node that takes
- * the common background stage), as the generated code draws it (jsonui-cli ticket
+ * the common background stage) and on a SelectBox, as the generated code draws it (jsonui-cli ticket
  * ios-android-disabledbackground-four-older-differences). The text inputs: TextInputDisabledBackgroundTest.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -95,7 +95,15 @@ class DisabledBackgroundTest {
 
     @Test fun aView() = theRows("View")
     @Test fun aLabel() = theRows("Label")
+    @Test fun aSelectBox() = theRows("SelectBox")
     @Test fun aButton() = theRows("Button")
+
+    @Test
+    fun aDateSelectBox() {
+        start()
+        val row = """"selectItemType":"Date",$blue,$disabled,"enabled":"@{on}""""
+        for (enabled in listOf(true, false, true)) assertEquals(if (enabled) Color.Blue else grey, middle("SelectBox", row, enabled))
+    }
 
     @Test
     fun aHighlightedViewIsDisabledFirst() {

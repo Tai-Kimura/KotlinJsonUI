@@ -91,7 +91,9 @@ fun DateSelectBox(
     sheetTextColor: Color = Configuration.DatePicker.defaultSheetTextColor,
     sheetTitle: String? = null,
     cancelButtonText: String? = null,
-    doneButtonText: String? = null
+    doneButtonText: String? = null,
+    /** The background while not [enabled] (`disabledBackground`). Null, or Unspecified, keeps [backgroundColor]. */
+    disabledBackgroundColor: Color? = null
 ) {
     var showBottomSheet by remember { mutableStateOf(false) }
     val sheetState = rememberJsonUISheetState() // Always expand to full height
@@ -189,7 +191,7 @@ fun DateSelectBox(
                 shape = RoundedCornerShape(cornerRadius.toFloat().dp)
             )
             .background(
-                color = backgroundColor,
+                color = selectBoxBackground(enabled, backgroundColor, disabledBackgroundColor),
                 shape = RoundedCornerShape(cornerRadius.toFloat().dp)
             )
     ) {
