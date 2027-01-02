@@ -35,6 +35,6 @@ class KjuiBlurViewTest {
     @Test
     fun kjuiBlurView_isFrameLayout() {
         val view = KjuiBlurView(context)
-        assertTrue(view is android.widget.FrameLayout)
+        assertTrue(android.widget.FrameLayout::class.java.isInstance(view))
     }
 }

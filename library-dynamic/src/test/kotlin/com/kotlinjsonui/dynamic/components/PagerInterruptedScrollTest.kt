@@ -19,6 +19,7 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.kotlinjsonui.components.ProvideCollectionScrollMemory
 import com.kotlinjsonui.data.CollectionDataSection
 import com.kotlinjsonui.data.CollectionDataSource
 import com.kotlinjsonui.dynamic.DynamicLayoutLoader
@@ -68,9 +69,6 @@ abstract class PagerInterruptedScrollTest {
     /** The bound page as the layout reads it, the pager's write-back included. */
     protected var bound: Int? = null
     protected val calls = mutableListOf<Int>()
-
-    /** Whether the pages going away take the pager with them. */
-    protected abstract val remakesThePager: Boolean
 
     /** The pager under test, its page-change handler [onPage]; it keeps [bound]. */
     @Composable
@@ -269,21 +267,19 @@ abstract class PagerInterruptedScrollTest {
     // --- the pages ---
 
     /**
-     * Dynamic draws no pager for no pages, and a new one on the bound page (an appearance, which is told to no one);
-     * the generated pager stays, and is on page 0 of none. Either way the next swipe is told.
+     * No pages is no page change (jsonui-cli ticket kjui-generated-pager-loses-bound-page-when-pages-go-to-zero): nothing
+     * is written or told, and a new pager appears on the bound page when they come back. The next swipe is told.
      */
     @Test
-    fun thePagesGoAndComeBack() = sweep(
-        want = null, start = { tab(1) }, told = emptyList<Int>().takeIf { remakesThePager }, after = ::aSwipeIsToldOnce
-    ) {
+    fun thePagesGoAndComeBack() = sweep(want = 1, start = { tab(1) }, told = emptyList(), after = ::aSwipeIsToldOnce) {
         set { pages = 0 }
         frames(5)
         set { pages = PAGES }
     }
 
-    /** The same in a scrollTo, whose bound page is 0 all along: nothing but the offset is left to say it is between pages. */
+    /** The same in a scrollTo, whose bound page is 0 all along. */
     private fun thePagesGoAndComeBackDuringAScrollTo(gone: Int) = sweep(
-        want = null, start = { scrollTo(3) }, told = emptyList<Int>().takeIf { remakesThePager }, after = ::aSwipeIsToldOnce
+        want = 0, start = { scrollTo(3) }, told = emptyList(), after = ::aSwipeIsToldOnce
     ) {
         set { pages = 0 }
         frames(gone)
@@ -298,6 +294,215 @@ abstract class PagerInterruptedScrollTest {
 
     @Test
     fun morePagesDuringAScrollTo() = sweep(want = 3, start = { scrollTo(3) }) { set { pages = PAGES + 2 } }
+
+    // --- no pages for a while, and nothing in flight ---
+
+    /** [count] pages on page [at], at rest, and nothing told yet. */
+    private fun showAt(at: Int, count: Int) {
+        page = at
+        pages = count
+        show()
+        calls.clear()
+    }
+
+    private fun assertOn(on: Int, told: List<Int>, step: String) {
+        println("PAGER ${javaClass.simpleName} $step: bound $bound told $calls at ${position()}")
+        assertEquals(step, emptyList<String>(), faults(on, told))
+    }
+
+    private fun assertEmpty(held: Int, told: List<Int> = emptyList()) =
+        assertEquals("no pages: the bound page and what was told", held to told, bound to calls.toList())
+
+    private fun swipeBack(on: Int, told: List<Int>) {
+        rule.onNodeWithTag("pager").performTouchInput { swipeRight() }
+        rule.waitForIdle()
+        assertOn(on, told, "a swipe back")
+    }
+
+    @Test
+    fun pagesThatComeBackWithTheBoundPageShowIt() {
+        showAt(3, PAGES)
+        set { pages = 0 }
+        assertEmpty(held = 3)
+        set { pages = PAGES + 1 }
+        assertOn(3, emptyList(), "${PAGES + 1} pages back")
+        swipeBack(2, listOf(2))
+    }
+
+    /** Too few for the bound page: the last one, written back (the bound page is what is shown) and told to no one. */
+    @Test
+    fun fewerPagesThatComeBackShowTheLast() {
+        showAt(3, PAGES)
+        set { pages = 0 }
+        assertEmpty(held = 3)
+        set { pages = 2 }
+        assertOn(1, emptyList(), "2 pages back")
+        set { pages = PAGES }
+        assertOn(1, emptyList(), "then $PAGES")
+        swipeBack(0, listOf(0))
+    }
+
+    @Test
+    fun thePagesGoTwice() {
+        showAt(3, PAGES)
+        repeat(2) {
+            set { pages = 0 }
+            assertEmpty(held = 3)
+            set { pages = PAGES }
+            assertOn(3, emptyList(), "back, time ${it + 1}")
+        }
+        set { pages = 0 }
+        set { pages = 2 }
+        assertOn(1, emptyList(), "back with 2")
+        set { pages = 0 }
+        assertEmpty(held = 1)
+        set { pages = PAGES }
+        assertOn(1, emptyList(), "back with $PAGES")
+        swipeBack(0, listOf(0))
+    }
+
+    @Test
+    fun pagesThatArriveLaterShowTheBoundPage() {
+        showAt(3, 0)
+        assertEmpty(held = 3)
+        set { pages = PAGES }
+        assertOn(3, emptyList(), "$PAGES pages arrive")
+        swipeBack(2, listOf(2))
+    }
+
+    @Test
+    fun fewerPagesThatArriveLaterShowTheLast() {
+        showAt(3, 0)
+        set { pages = 2 }
+        assertOn(1, emptyList(), "2 pages arrive")
+        swipeBack(0, listOf(0))
+    }
+
+    @Test
+    fun aTabWithNoPagesIsWhereTheyComeBack() {
+        showAt(3, PAGES)
+        set { pages = 0 }
+        tab(1)
+        assertEmpty(held = 1)
+        set { pages = PAGES }
+        assertOn(1, emptyList(), "back")
+        swipeBack(0, listOf(0))
+    }
+
+    /** The pages come back in the very frame that asks for another cell: the scrollTo is taken, and its landing told. */
+    @Test
+    fun aScrollToThatComesWithThePages() {
+        showAt(3, PAGES)
+        set { pages = 0 }
+        set {
+            pages = PAGES
+            target = 1
+        }
+        assertOn(1, listOf(1), "back with a scrollTo")
+        swipeBack(0, listOf(1, 0))
+    }
+
+    /** [meanwhile] happens while there are no pages; then [back] of them come, and the pager is on [on], having told [told]. */
+    private fun whileThereAreNone(on: Int, told: List<Int>, back: Int = PAGES, meanwhile: () -> Unit) {
+        showAt(3, PAGES)
+        set { pages = 0 }
+        meanwhile()
+        assertEquals("nothing is told while there are none", emptyList<Int>(), calls)
+        set { pages = back }
+        assertOn(on, told, "back")
+    }
+
+    /** A scrollTo made while there are no pages waits for them, and its landing is written back and told once. */
+    @Test
+    fun aScrollToWithNoPagesIsTakenWhenTheyComeBack() {
+        whileThereAreNone(on = 1, told = listOf(1)) { scrollTo(1) }
+        swipeBack(0, listOf(1, 0))
+    }
+
+    @Test
+    fun theLastOfTwoScrollTosWithNoPagesIsTaken() = whileThereAreNone(on = 2, told = listOf(2)) {
+        scrollTo(1)
+        scrollTo(2)
+    }
+
+    /** The scrollTo wins over the bound page, whichever was set last. */
+    @Test
+    fun aScrollToThenATabWithNoPages() = whileThereAreNone(on = 1, told = listOf(1)) {
+        scrollTo(1)
+        tab(2)
+    }
+
+    @Test
+    fun aTabThenAScrollToWithNoPages() = whileThereAreNone(on = 1, told = listOf(1)) {
+        tab(2)
+        scrollTo(1)
+    }
+
+    /** It names no page of those that came: the bound page, here clamped to the last. */
+    @Test
+    fun aScrollToWithNoPagesPastTheOnesThatCome() = whileThereAreNone(on = 1, told = emptyList(), back = 2) { scrollTo(2) }
+
+    /** The value they went away with, again when they come: no request. */
+    @Test
+    fun aScrollToTakenBackWithNoPages() = whileThereAreNone(on = 3, told = emptyList()) {
+        scrollTo(1)
+        set { target = "" }
+    }
+
+    /** Taken once: pages that go and come again do not ask for it again. */
+    @Test
+    fun aScrollToTakenIsNotTakenAgain() {
+        whileThereAreNone(on = 1, told = listOf(1)) { scrollTo(1) }
+        swipeBack(0, listOf(1, 0))
+        set { pages = 0 }
+        set { pages = PAGES }
+        assertOn(0, listOf(1, 0), "gone and back again")
+    }
+
+    /** A pager that has had no pages yet is opening: what it holds when they first come scrolls nowhere. */
+    @Test
+    fun aScrollToBeforeTheFirstPagesScrollsNowhere() {
+        showAt(3, 0)
+        scrollTo(1)
+        set { pages = PAGES }
+        assertOn(3, emptyList(), "the first pages")
+    }
+
+    /** A scrollTo, a tab and a finger on the pager that has just come back, before it has had more than a frame. */
+    @Test
+    fun aScrollToRightAfterTheyComeBack() = rightAfter(on = 1) { scrollTo(1) }
+
+    @Test
+    fun aTabRightAfterTheyComeBack() = rightAfter(on = 0) { tab(0) }
+
+    @Test
+    fun aFingerRightAfterTheyComeBack() = rightAfter(on = 2) { drag(50f, 30f, 200f) }
+
+    private fun rightAfter(on: Int, act: () -> Unit) {
+        showAt(3, PAGES)
+        set { pages = 0 }
+        rule.mainClock.autoAdvance = false
+        set { pages = PAGES }
+        frames(1)
+        act()
+        rest()
+        assertOn(on, listOf(on), "right after")
+    }
+
+    /** Not by way of none: the page the pager falls back to is a change, written back and told, as it always was. */
+    @Test
+    fun fewerPagesAtOnceAreAPageChange() {
+        showAt(3, PAGES)
+        set { pages = 2 }
+        assertOn(1, listOf(1), "$PAGES pages, then 2")
+    }
+
+    /** A first appearance with pages is as it was: a bound page past the last is written back, and told to no one. */
+    @Test
+    fun aBoundPagePastTheLastAtFirst() {
+        showAt(9, PAGES)
+        assertOn(3, emptyList(), "bound to 9 of $PAGES")
+    }
 
     // --- not interrupted ---
 
@@ -363,8 +568,6 @@ abstract class PagerInterruptedScrollTest {
 }
 
 class DynamicPagerInterruptedScrollTest : PagerInterruptedScrollTest() {
-    override val remakesThePager = true
-
     private fun json(text: String): JsonObject = JsonParser.parseString(text).asJsonObject
 
     @Suppress("UNCHECKED_CAST")
@@ -435,12 +638,44 @@ class DynamicPagerInterruptedScrollTest : PagerInterruptedScrollTest() {
 }
 
 class GeneratedPagerInterruptedScrollTest : PagerInterruptedScrollTest() {
-    override val remakesThePager = false
-    private val viewModel = GeneratedPagerViewModel { updates -> page = updates["currentPage"] as Int }
+    private val writes = mutableListOf<Int>()
+    private val viewModel = GeneratedPagerViewModel { updates -> (updates["currentPage"] as Int).let { writes += it; page = it } }
 
     @Composable
     override fun Pager(items: CollectionDataSource, target: Any, onPage: (Int) -> Unit) {
         bound = page
-        GeneratedPager(GeneratedPagerData(page!!, items, target, onPage), viewModel)
+        // A generated screen provides the memory around its content (compose_builder), as DynamicView does.
+        ProvideCollectionScrollMemory { GeneratedPager(GeneratedPagerData(page!!, items, target, onPage), viewModel) }
     }
+
+    /** What reaches the ViewModel: nothing while there are no pages, and the page shown only if it is not the bound one. */
+    @Test
+    fun noPagesWriteNothing() {
+        page = 3
+        rule.setContent { Box(Modifier.size(WIDTH.dp, 120.dp)) { Pager(items(count), "") { calls += it } } }
+        rule.waitForIdle()
+        for ((next, wrote) in listOf(0 to listOf(), 5 to listOf(), 0 to listOf(), 2 to listOf(1), 0 to listOf(), 4 to listOf<Int>())) {
+            writes.clear()
+            set { count = next }
+            assertEquals("$next pages", wrote, writes)
+        }
+        assertEquals(emptyList<Int>(), calls)
+    }
+
+    /** One update that brings the first pages and a scrollTo: taken, as it always was here. (Dynamic's pager stays.) */
+    @Test
+    fun aScrollToThatComesWithTheFirstPages() {
+        var cells by mutableStateOf(0)
+        var target by mutableStateOf("")
+        page = 3
+        rule.setContent { Box(Modifier.size(WIDTH.dp, 120.dp)) { Pager(items(cells), target) { calls += it } } }
+        rule.waitForIdle()
+        set {
+            cells = PAGES
+            target = "1"
+        }
+        assertEquals(1 to listOf(1), bound to calls.toList())
+    }
+
+    private var count by mutableStateOf(PAGES)
 }

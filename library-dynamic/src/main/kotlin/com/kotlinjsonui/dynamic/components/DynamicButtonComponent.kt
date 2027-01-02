@@ -87,7 +87,7 @@ class DynamicButtonComponent {
 
             // Enabled state (supports @{binding}). The declared `enabled`
             // only: the undeclared `disabled` is not read (see NOT_READ).
-            val isEnabled = TypedAttrs.boolean(a.common.enabled, data) ?: true
+            val isEnabled = TypedAttrs.enabled(a.common.enabled, data) ?: true
 
             // Click handler
             val viewId = LayoutPath.viewId(json)

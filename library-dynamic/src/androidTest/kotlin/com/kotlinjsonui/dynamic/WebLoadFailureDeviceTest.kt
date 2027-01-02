@@ -6,7 +6,7 @@ import android.webkit.WebView
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -182,9 +182,9 @@ class WebLoadFailureDeviceTest {
                 WebView(context).also { web ->
                     view = web
                     web.webViewClient = object : KjuiWebViewClient() {
-                        override fun onReceivedError(v: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+                        override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
                             errors += "${request?.isForMainFrame}:${error?.errorCode}:${error?.description}"
-                            super.onReceivedError(v, request, error)
+                            super.onReceivedError(view, request, error)
                         }
                     }
                     KjuiWebLoadState.of(web).onLoadFailed = { failed.incrementAndGet() }

@@ -113,8 +113,8 @@ class DynamicSwitchComponent {
             }
 
             // Enabled state (supports @{binding}; Switch declares its own row)
-            val isEnabled = TypedAttrs.boolean(a.enabled, data)
-                ?: TypedAttrs.boolean(a.common.enabled, data) ?: true
+            val isEnabled = TypedAttrs.enabled(a.enabled, data)
+                ?: TypedAttrs.enabled(a.common.enabled, data) ?: true
 
             // Build onCheckedChange handler
             val onCheckedChange = buildOnCheckedChange(json, a, data, bindingVariable) { newValue ->
@@ -288,8 +288,8 @@ class DynamicSwitchComponent {
                 )
 
                 // Enabled state (supports @{binding}; Switch declares its own row)
-                val isEnabled = TypedAttrs.boolean(a.enabled, data)
-                    ?: TypedAttrs.boolean(a.common.enabled, data) ?: true
+                val isEnabled = TypedAttrs.enabled(a.enabled, data)
+                    ?: TypedAttrs.enabled(a.common.enabled, data) ?: true
 
                 // Undeclared colours stay Color.Unspecified (material3's theme default).
                 JsonUISwitch(

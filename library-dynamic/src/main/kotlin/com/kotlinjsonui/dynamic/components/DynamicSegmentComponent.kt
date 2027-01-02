@@ -149,7 +149,7 @@ class DynamicSegmentComponent {
             val segments = parseSegments(json, data, context)
 
             // Parse enabled state (supports @{binding})
-            val isEnabled = TypedAttrs.boolean(a.common.enabled, data) ?: true
+            val isEnabled = TypedAttrs.enabled(a.common.enabled, data) ?: true
 
             // Parse colors ('backgroundColor', 'selectedSegmentTintColor' and
             // 'indicatorColor' are undeclared legacy runtime extras on Segment)

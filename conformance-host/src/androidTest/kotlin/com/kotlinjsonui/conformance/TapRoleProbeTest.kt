@@ -121,6 +121,7 @@ class TapRoleProbeTest {
     }
 
     @Test
+    @Suppress("DEPRECATION") // isChecked: its replacement is API 36
     fun whatTheTreeSaysOfEachTap() {
         val scenario = ActivityScenario.launch(FixtureHostActivity::class.java)
         scenario.onActivity { activity ->

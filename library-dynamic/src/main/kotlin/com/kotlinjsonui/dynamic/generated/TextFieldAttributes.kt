@@ -6,7 +6,7 @@ package com.kotlinjsonui.dynamic.generated
 
 /** Typed attribute extraction for the `TextField` component.
  * Shared attributes are available via [common].
- * Overrides the common definition of: `borderStyle`, `disabledBackground`, `tintColor` (use the property on this class).
+ * Overrides the common definition of: `borderStyle`, `tintColor` (use the property on this class).
  */
 data class TextFieldAttributes(
     /** Attributes shared across all components. */
@@ -35,8 +35,6 @@ data class TextFieldAttributes(
     val clearButtonMode: String? = null,
     /** Content type for autofill (binding supported). The enum is the set of tokens at least one platform actually maps: iOS to .textContentType, web to the autoComplete attribute, Android to the keyboard type. `email` (not emailAddress) and `telephoneNumber` (not tel) are the canonical spellings — the web converter only matches those two, so the alternates are normalized before conversion. Tokens no platform maps are deliberately absent: declaring UIKit's full UITextContentType list would enumerate values that cannot reach any output. `usernameWebauthn` is a username field that also offers passkeys: the web writes autoComplete="username webauthn" (WebAuthn conditional mediation), iOS the .username content type (the app's performAutoFillAssistedRequests brings the passkeys), and Android draws it as `username` — a Compose field takes no Credential Manager request (PendingGetCredentialRequest is View-only), so the app offers passkeys through CredentialManager.getCredential. */
     val contentType: AttrValue<AttrEnum<ContentType>>? = null,
-    /** Background color when disabled - hex string or color name from colors.json */
-    val disabledBackground: String? = null,
     /** Text of the input accessory toolbar's Done button. UIKit only (see accessoryBackground). */
     val doneText: String? = null,
     /** false draws the input readOnly (rjui text_field_converter). Binding supported ("@{name}"). */
@@ -384,7 +382,6 @@ data class TextFieldAttributes(
             "caretAttributes",
             "clearButtonMode",
             "contentType",
-            "disabledBackground",
             "doneText",
             "editable",
             "fieldPadding",
@@ -473,7 +470,6 @@ data class TextFieldAttributes(
             caretAttributes = AttrCoerce.obj(AttrCoerce.lookup(json, "caretAttributes")),
             clearButtonMode = AttrCoerce.string(AttrCoerce.lookup(json, "clearButtonMode")),
             contentType = AttrCoerce.attrValue(AttrCoerce.lookup(json, "contentType")) { parseContentType(it) },
-            disabledBackground = AttrCoerce.string(AttrCoerce.lookup(json, "disabledBackground")),
             doneText = AttrCoerce.string(AttrCoerce.lookup(json, "doneText")),
             editable = AttrCoerce.attrValue(AttrCoerce.lookup(json, "editable")) { AttrCoerce.boolean(it) },
             fieldPadding = AttrCoerce.number(AttrCoerce.lookup(json, "fieldPadding")),

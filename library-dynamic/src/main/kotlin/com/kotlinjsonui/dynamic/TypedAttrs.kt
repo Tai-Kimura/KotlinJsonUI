@@ -124,6 +124,20 @@ object TypedAttrs {
         is AttrValue.Value -> v.value
     }
 
+    /**
+     * `enabled`, or null when none is declared: the one reading of it for
+     * every part. A bound value that is not there is false, and a `!` is
+     * applied after that, as the generated code reads it (`data.on ?: false`,
+     * `!(data.busy ?: false)`; jsonui-cli ticket
+     * ios-android-disabledbackground-four-older-differences). Other flags keep
+     * [boolean], where an unresolved binding takes the attribute's default.
+     */
+    fun enabled(v: AttrValue<Boolean>?, data: Map<String, Any>): Boolean? = when (v) {
+        is AttrValue.Binding -> DataBindingContext.resolveBooleanInner(v.expression, data)
+            ?: v.expression.trim().startsWith("!")
+        else -> boolean(v, data)
+    }
+
     /** Binding expression (`@{expr}` → `expr`), null for static values. */
     fun binding(v: AttrValue<*>?): String? = v?.bindingExpressionOrNull()
 

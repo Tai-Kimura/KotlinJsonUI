@@ -91,7 +91,9 @@ fun DateSelectBox(
     sheetTextColor: Color = Configuration.DatePicker.defaultSheetTextColor,
     sheetTitle: String? = null,
     cancelButtonText: String? = null,
-    doneButtonText: String? = null
+    doneButtonText: String? = null,
+    /** The background while not [enabled] (`disabledBackground`). Null, or Unspecified, keeps [backgroundColor]. */
+    disabledBackgroundColor: Color? = null
 ) {
     var showBottomSheet by remember { mutableStateOf(false) }
     val sheetState = rememberJsonUISheetState() // Always expand to full height
@@ -189,7 +191,7 @@ fun DateSelectBox(
                 shape = RoundedCornerShape(cornerRadius.toFloat().dp)
             )
             .background(
-                color = backgroundColor,
+                color = selectBoxBackground(enabled, backgroundColor, disabledBackgroundColor),
                 shape = RoundedCornerShape(cornerRadius.toFloat().dp)
             )
     ) {
@@ -514,8 +516,8 @@ fun DateSelectBox(
 
                                 Button(
                                     onClick = {
-                                        // The wheels offer every day; a day outside minimumDate / maximumDate is
-                                        // written as the nearer end, the time as it is.
+                                        // A value that came in outside minimumDate / maximumDate is written as the
+                                        // nearer end, as the wheels show it; the time as it is.
                                         PickerDayRange.clampInto(calendar, minCalendar, maxCalendar)
                                         val newValue = DateFormats.value("yyyy-MM-dd HH:mm").format(calendar.time)
                                         onValueChange(newValue)
@@ -603,8 +605,8 @@ fun DateSelectBox(
 
                                 Button(
                                     onClick = {
-                                        // The wheels offer every day; a day outside minimumDate / maximumDate is
-                                        // written as the nearer end, the time as it is.
+                                        // A value that came in outside minimumDate / maximumDate is written as the
+                                        // nearer end, as the wheels show it; the time as it is.
                                         PickerDayRange.clampInto(calendar, minCalendar, maxCalendar)
                                         val newValue = DateFormats.value("yyyy-MM-dd HH:mm").format(calendar.time)
                                         onValueChange(newValue)
@@ -687,8 +689,8 @@ fun DateSelectBox(
 
                                     Button(
                                         onClick = {
-                                            // The wheels offer every day; one outside minimumDate / maximumDate is
-                                            // written as the nearer end.
+                                            // A value that came in outside minimumDate / maximumDate is written as
+                                            // the nearer end, as the wheels show it.
                                             PickerDayRange.clampInto(calendar, minCalendar, maxCalendar)
                                             val newValue = DateFormats.value("yyyy-MM-dd").format(calendar.time)
                                             onValueChange(newValue)
@@ -772,7 +774,9 @@ fun DateSelectBox(
 
 
 /**
- * Date wheel picker component (iOS-style spinner)
+ * Date wheel picker component (iOS-style spinner). The wheels list the days in minDate..maxDate alone: in its first and
+ * last year the months, in its first and last month the days, are cut to it. A year or a month the user turns to that
+ * leaves the month or the day outside its rows moves it to the nearer row, in the one report of that turn.
  */
 @Composable
 fun DateWheelPicker(
@@ -785,34 +789,33 @@ fun DateWheelPicker(
     textColor: Color = Configuration.DatePicker.defaultSheetTextColor,
     enableTestTags: Boolean = true
 ) {
-    var selectedYear by remember { mutableStateOf(selectedDate.get(Calendar.YEAR)) }
-    var selectedMonth by remember { mutableStateOf(selectedDate.get(Calendar.MONTH)) }
-    var selectedDay by remember { mutableStateOf(selectedDate.get(Calendar.DAY_OF_MONTH)) }
+    // A value outside the bounds opens on the nearer end; nothing is reported until the user moves a wheel.
+    val opening = remember {
+        PickerDayRange.clamp(selectedDate.get(Calendar.YEAR), selectedDate.get(Calendar.MONTH),
+            selectedDate.get(Calendar.DAY_OF_MONTH), minDate, maxDate)
+    }
+    var selectedYear by remember { mutableStateOf(opening.first) }
+    var selectedMonth by remember { mutableStateOf(opening.second) }
+    var selectedDay by remember { mutableStateOf(opening.third) }
 
-    val currentYear = Calendar.getInstance().get(Calendar.YEAR)
-    val years = remember {
-        val minYear = minDate?.get(Calendar.YEAR) ?: (currentYear - 100)
-        val maxYear = maxDate?.get(Calendar.YEAR) ?: (currentYear + 100)
-        (minYear..maxYear).toList()
+    val years = remember { PickerDayRange.years(Calendar.getInstance().get(Calendar.YEAR), minDate, maxDate) }
+    val months = PickerDayRange.months(selectedYear, minDate, maxDate)
+    val days = PickerDayRange.days(selectedYear, selectedMonth, minDate, maxDate)
+
+    fun turnTo(year: Int, month: Int, day: Int) {
+        selectedYear = year
+        selectedMonth = month.nearestIn(PickerDayRange.months(year, minDate, maxDate))
+        selectedDay = day.nearestIn(PickerDayRange.days(year, selectedMonth, minDate, maxDate))
+        onDateSelected(selectedYear, selectedMonth, selectedDay)
     }
 
     // Determine month format based on dateFormat string
-    val months = if (dateFormat.contains("MM月") || dateFormat.contains("月")) {
+    val monthNames = if (dateFormat.contains("MM月") || dateFormat.contains("月")) {
         listOf("1月", "2月", "3月", "4月", "5月", "6月",
                "7月", "8月", "9月", "10月", "11月", "12月")
     } else {
         listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun",
                "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-    }
-
-    val daysInMonth = remember(selectedYear, selectedMonth) {
-        val cal = Calendar.getInstance()
-        cal.set(selectedYear, selectedMonth, 1)
-        cal.getActualMaximum(Calendar.DAY_OF_MONTH)
-    }
-
-    val days = remember(daysInMonth) {
-        (1..daysInMonth).toList()
     }
 
     Row(
@@ -822,10 +825,7 @@ fun DateWheelPicker(
         // Year spinner
         NumberPicker(
             value = selectedYear,
-            onValueChange = {
-                selectedYear = it
-                onDateSelected(it, selectedMonth, selectedDay)
-            },
+            onValueChange = { turnTo(it, selectedMonth, selectedDay) },
             range = years,
             label = sheetString(R.string.kjui_sheet_year),
             modifier = Modifier.weight(1f),
@@ -836,12 +836,9 @@ fun DateWheelPicker(
         // Month spinner (uses 1-12 for testTag instead of 0-11)
         NumberPicker(
             value = selectedMonth,
-            onValueChange = {
-                selectedMonth = it
-                onDateSelected(selectedYear, it, selectedDay)
-            },
-            range = (0..11).toList(),
-            labels = months,
+            onValueChange = { turnTo(selectedYear, it, selectedDay) },
+            range = months,
+            labels = months.map { monthNames[it] },
             label = sheetString(R.string.kjui_sheet_month),
             modifier = Modifier.weight(1f),
             textColor = textColor,
@@ -851,10 +848,7 @@ fun DateWheelPicker(
         // Day spinner
         NumberPicker(
             value = selectedDay,
-            onValueChange = {
-                selectedDay = it
-                onDateSelected(selectedYear, selectedMonth, it)
-            },
+            onValueChange = { turnTo(selectedYear, selectedMonth, it) },
             range = days,
             label = sheetString(R.string.kjui_sheet_day),
             modifier = Modifier.weight(1f),
@@ -1028,6 +1022,15 @@ fun NumberPicker(
             // Set by the user's first drag or tap; opening on the value sets nothing.
             val byUser = remember { BooleanArray(1) }
             val scope = rememberCoroutineScope()
+            // Other rows (the days of another month): the value's row is put between the lines before the next
+            // measure. It is no scroll, so it reports nothing. A wheel still turning is left to stop on a row by itself.
+            val placed = remember { arrayOf(range) }
+            SideEffect {
+                if (placed[0] != range) {
+                    placed[0] = range
+                    if (!listState.isScrollInProgress) listState.requestScrollToItem(currentIndex.coerceAtLeast(0))
+                }
+            }
             LaunchedEffect(listState) {
                 launch {
                     listState.interactionSource.interactions.collect { if (it is DragInteraction.Start) byUser[0] = true }
@@ -1153,6 +1156,8 @@ internal object PickerDayRange {
     private fun key(year: Int, month: Int, day: Int): Int = year * 10000 + month * 100 + day
     private fun key(c: Calendar): Int = key(c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH))
 
+    private fun month(c: Calendar): Int = c.get(Calendar.YEAR) * 12 + c.get(Calendar.MONTH)
+
     private fun bounds(min: Calendar?, max: Calendar?): Pair<Calendar?, Calendar?> =
         if (min != null && max != null && key(min) > key(max)) null to null else min to max
 
@@ -1174,6 +1179,27 @@ internal object PickerDayRange {
         return (lo == null || year >= lo.get(Calendar.YEAR)) && (hi == null || year <= hi.get(Calendar.YEAR))
     }
 
+    /** The years a wheel lists: the bounds' own, a hundred from [current] where there is none. */
+    fun years(current: Int, min: Calendar?, max: Calendar?): List<Int> {
+        val (lo, hi) = bounds(min, max)
+        return ((lo?.get(Calendar.YEAR) ?: (current - 100))..(hi?.get(Calendar.YEAR) ?: (current + 100))).toList()
+    }
+
+    /** The months (0-based) of [year] with a day inside min..max; all of them for a year with none. */
+    fun months(year: Int, min: Calendar?, max: Calendar?): List<Int> {
+        val (lo, hi) = bounds(min, max)
+        return (0..11).filter { m ->
+            (lo == null || year * 12 + m >= month(lo)) && (hi == null || year * 12 + m <= month(hi))
+        }.ifEmpty { (0..11).toList() }
+    }
+
+    /** The days of [year]'s [month] (0-based) inside min..max; all of them for a month with none. */
+    fun days(year: Int, month: Int, min: Calendar?, max: Calendar?): List<Int> {
+        val all = (1..Calendar.getInstance().apply { clear(); set(year, month, 1) }
+            .getActualMaximum(Calendar.DAY_OF_MONTH)).toList()
+        return all.filter { contains(year, month, it, min, max) }.ifEmpty { all }
+    }
+
     /** The day (year, month 0-based, day) moved to the nearer end when it is outside min..max. */
     fun clamp(year: Int, month: Int, day: Int, min: Calendar?, max: Calendar?): Triple<Int, Int, Int> {
         val (lo, hi) = bounds(min, max)
@@ -1193,6 +1219,9 @@ internal object PickerDayRange {
         calendar.set(y, m, d)
     }
 }
+
+/** This value moved to the nearer end of [rows] (ascending, never empty) when it is outside them. */
+private fun Int.nearestIn(rows: List<Int>): Int = coerceIn(rows.first(), rows.last())
 
 /**
  * Calendar date picker component

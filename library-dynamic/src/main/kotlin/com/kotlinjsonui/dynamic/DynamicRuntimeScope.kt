@@ -2,6 +2,7 @@ package com.kotlinjsonui.dynamic
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -26,8 +27,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
  * the scope re-renders its subtree with `data + overrides`, so every
  * `@{prop}` reader inside the SAME layout root sees the new value.
  * Values arriving from the real data map (a view-model update) still
- * win the moment they change, because the merge is recomputed on every
- * recomposition with the override applied over the CURRENT map.
+ * win the moment they change, and end the write for good: a view model
+ * that comes back later to the value it held at the write is obeyed
+ * (through 2.69.1 it got the old write again: a pager swiped from page 3
+ * to 2 could not be sent back to 3;
+ * kjui-dynamic-runtime-override-returns-to-old-value).
  */
 val LocalDynamicRuntimeWriter = staticCompositionLocalOf<((String, Any) -> Unit)?> { null }
 
@@ -40,7 +44,7 @@ fun DynamicRuntimeScope(
     // For each override, the upstream value observed when it was written.
     // An override only bridges until the data map itself moves: the data
     // map is the authority, so once data[key] differs from this baseline
-    // the override is ignored (and replaced on the next write).
+    // the override is ignored, and taken away below.
     val baseline = remember { mutableMapOf<String, Any?>() }
     val currentData = rememberUpdatedState(data)
     // Stable identity so providing it never invalidates the whole subtree.
@@ -58,6 +62,14 @@ fun DynamicRuntimeScope(
             val live = overrides.filter { (key, value) -> data[key] == baseline[key] && data[key] != value }
             if (live.isEmpty()) data else data + live
         }
+    // After the composition, which must not write what it reads. A write made since holds a baseline of its own — the
+    // value of the data composed here — so it stays. Taking one away composes this scope once more, with nothing to take.
+    SideEffect {
+        overrides.keys.filter { data[it] != baseline[it] }.forEach {
+            overrides.remove(it)
+            baseline.remove(it)
+        }
+    }
     CompositionLocalProvider(LocalDynamicRuntimeWriter provides writer) {
         content(effective)
     }

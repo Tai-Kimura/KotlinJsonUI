@@ -1,5 +1,7 @@
 package com.kotlinjsonui.dynamic.helpers
 
+import com.kotlinjsonui.dynamic.TypedAttrs
+import com.kotlinjsonui.dynamic.generated.AttrValue
 import com.kotlinjsonui.dynamic.JsonUINumber
 import com.kotlinjsonui.core.DeclaredSpelling
 import android.content.Context
@@ -677,7 +679,7 @@ object ModifierBuilder {
         }
     }
 
-    /** build_background: cornerRadius → clip + border(solid/dashed/dotted) + background color */
+    /** build_background: border(dashed/dotted) + cornerRadius → clip + border(solid) + background color */
     fun applyBackground(
         modifier: Modifier,
         json: JsonObject,
@@ -693,6 +695,16 @@ object ModifierBuilder {
         val borderWidth = dimen(json.get("borderWidth"), data)
         val borderStyle = json.get("borderStyle")?.asString ?: "solid"
 
+        // A dashed or dotted line runs on the view's edge, half of it outside: outside the clip too, which cut that
+        // half off through 2.69.1 (as the codegen's chain, build_border_and_clip). A solid one is drawn inside the view.
+        val borderShape = ownShape ?: if (cornerRadius != null) RoundedCornerShape(cornerRadius.dp) else RectangleShape
+        val hasBorder = borderColor != null && borderWidth != null
+        val onTheEdge = borderStyle == "dashed" || borderStyle == "dotted"
+        if (hasBorder && onTheEdge) {
+            result = if (borderStyle == "dashed") result.dashedBorder(borderWidth.dp, borderColor, borderShape)
+            else result.dottedBorder(borderWidth.dp, borderColor, borderShape)
+        }
+
         // Clip with corner radius — or with the component's own shape, which no cornerRadius
         // changes (a Segment's capsule, [ownShape]).
         if (ownShape != null) {
@@ -701,15 +713,7 @@ object ModifierBuilder {
             result = result.clip(RoundedCornerShape(cornerRadius.dp))
         }
 
-        // Border
-        if (borderColor != null && borderWidth != null) {
-            val borderShape = ownShape ?: if (cornerRadius != null) RoundedCornerShape(cornerRadius.dp) else RectangleShape
-            result = when (borderStyle) {
-                "dashed" -> result.dashedBorder(borderWidth.dp, borderColor, borderShape)
-                "dotted" -> result.dottedBorder(borderWidth.dp, borderColor, borderShape)
-                else -> result.border(borderWidth.dp, borderColor, borderShape)
-            }
-        }
+        if (hasBorder && !onTheEdge) result = result.border(borderWidth.dp, borderColor, borderShape)
 
         // Background color, with `highlighted` swapping it for
         // `highlightBackground`: the background while `highlighted` (literal
@@ -721,7 +725,12 @@ object ModifierBuilder {
         val highlightBg = if (resolveHighlighted(json, data) == true) {
             ColorParser.parseColorWithBinding(json, "highlightBackground", data, context)
         } else null
-        val effectiveBg = highlightBg ?: bgColor
+        // `disabledBackground` while `enabled` is false, fixed or bound, over the base and the highlight, as kjui's
+        // codegen draws it (ModifierBuilder.disabled_background).
+        val disabledBg = if (resolveEnabled(json, data) == false) {
+            ColorParser.parseColorWithBinding(json, "disabledBackground", data, context)
+        } else null
+        val effectiveBg = disabledBg ?: highlightBg ?: bgColor
         if (press == null) {
             if (effectiveBg != null) {
                 result = result.background(effectiveBg)
@@ -1053,13 +1062,15 @@ object ModifierBuilder {
             TapAccessibility.stoppedAround(json)
 
     /**
-     * common.enabled — resolved value, or null when the attribute is absent.
-     * Accepts the literal boolean and the `@{binding}` form (canonical bool
-     * value context via DataBindingContext); an unresolved binding falls back
-     * to the attribute default (enabled).
+     * common.enabled — its value, or null when the attribute is absent
+     * (TypedAttrs.enabled: a binding with no value is false).
      */
-    private fun resolveEnabled(json: JsonObject, data: Map<String, Any>): Boolean? =
-        resolveFlag(json, "enabled", data)
+    private fun resolveEnabled(json: JsonObject, data: Map<String, Any>): Boolean? {
+        val raw = json.get("enabled")?.takeIf { it.isJsonPrimitive }?.asJsonPrimitive ?: return null
+        if (raw.isBoolean) return raw.asBoolean
+        if (!raw.isString || !isBinding(raw.asString)) return null
+        return TypedAttrs.enabled(AttrValue.Binding(raw.asString.removeSurrounding("@{", "}")), data)
+    }
 
     /**
      * common.canTap, the tap gate: open unless it is `false` or a binding

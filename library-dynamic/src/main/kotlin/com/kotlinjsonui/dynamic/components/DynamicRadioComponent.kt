@@ -314,7 +314,7 @@ class DynamicRadioComponent {
             // `enabled` is the Radio's own controls' parameter — each
             // RadioButton and the row that selects it: a disabled Radio neither
             // selects nor calls the declared onClick.
-            val isEnabled = TypedAttrs.boolean(a.common.enabled, data) ?: true
+            val isEnabled = TypedAttrs.enabled(a.common.enabled, data) ?: true
             // The declared onClick, called from the selection after it — the
             // Radio's own operation; no outer `.clickable` calls it
             // (ModifierBuilder.onClickFromOperation).
@@ -396,7 +396,7 @@ class DynamicRadioComponent {
             // `enabled` is the Radio's own controls' parameter — each
             // RadioButton and the row that selects it: a disabled Radio neither
             // selects nor calls the declared onClick.
-            val isEnabled = TypedAttrs.boolean(a.common.enabled, data) ?: true
+            val isEnabled = TypedAttrs.enabled(a.common.enabled, data) ?: true
             // The declared onClick, called from the selection after it — the
             // Radio's own operation; no outer `.clickable` calls it
             // (ModifierBuilder.onClickFromOperation).
@@ -563,7 +563,7 @@ class DynamicRadioComponent {
             // `enabled` is the Radio's own controls' parameter — each
             // RadioButton and the row that selects it: a disabled Radio neither
             // selects nor calls the declared onClick.
-            val isEnabled = TypedAttrs.boolean(a.common.enabled, data) ?: true
+            val isEnabled = TypedAttrs.enabled(a.common.enabled, data) ?: true
             // The declared onClick, called from the selection after it — the
             // Radio's own operation; no outer `.clickable` calls it
             // (ModifierBuilder.onClickFromOperation).

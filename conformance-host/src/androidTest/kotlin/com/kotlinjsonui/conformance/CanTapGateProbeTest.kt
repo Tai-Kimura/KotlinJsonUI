@@ -311,6 +311,7 @@ class CanTapGateProbeTest {
     }
 
     /** A checked descendant (or the node itself) — the control a tag sits on may wrap it. */
+    @Suppress("DEPRECATION") // isChecked: its replacement is API 36
     private fun checked(node: AccessibilityNodeInfo?): Boolean? {
         if (node == null) return null
         if (node.isCheckable) return node.isChecked

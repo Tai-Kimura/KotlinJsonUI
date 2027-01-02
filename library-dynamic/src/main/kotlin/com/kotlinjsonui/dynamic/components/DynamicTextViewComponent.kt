@@ -88,7 +88,7 @@ class DynamicTextViewComponent {
             // the one argument the library does expose. Same resolution the
             // codegen reached (textview_component.rb:481-497), reproduced so
             // the two paths cannot disagree about a disabled field.
-            val isEnabled = (TypedAttrs.boolean(a.common.enabled, data) ?: true) &&
+            val isEnabled = (TypedAttrs.enabled(a.common.enabled, data) ?: true) &&
                 (TypedAttrs.boolean(a.editable, data) ?: true)
 
             // Text style (supports @{binding})
@@ -126,6 +126,7 @@ class DynamicTextViewComponent {
             // declares; it was read here as the focus colour, a meaning no
             // other path gave it.
             val backgroundColor = DynamicTextFieldComponent.fieldBackground(a.common, data, context)
+            val disabledBackgroundColor = DynamicTextFieldComponent.fieldDisabledBackground(a.common, data, context)
             // tintColor is the caret — the accent of what can be operated (4f
             // ruling, 2026-09-26), as on TextField; TextView passed none. None
             // declared: CustomTextField's own caret colour.
@@ -286,6 +287,7 @@ class DynamicTextViewComponent {
                     borderColor = borderColor,
                     isOutlined = isOutlined,
                     borderWidth = borderWidth,
+                    disabledBackgroundColor = disabledBackgroundColor,
                     maxLines = maxLines,
                     singleLine = false,
                     textStyle = TextStyle(
@@ -340,6 +342,7 @@ class DynamicTextViewComponent {
                     borderColor = borderColor,
                     isOutlined = isOutlined,
                     borderWidth = borderWidth,
+                    disabledBackgroundColor = disabledBackgroundColor,
                     maxLines = maxLines,
                     singleLine = false,
                     textStyle = TextStyle(
@@ -362,7 +365,7 @@ class DynamicTextViewComponent {
 
         /** TextView-specific attributes this component applies (see UnappliedAttributes). */
         private val APPLIED: Set<String> = setOf(
-            "text", "hint", "placeholder", "enabled", "editable", "fontSize", "fontColor",
+            "text", "hint", "placeholder", "enabled", "disabledBackground", "editable", "fontSize", "fontColor",
             "containerInset", "edgeInset", "keyboardType", "input",
             "returnKeyType", "onTextChange", "hintLineHeightMultiple", "maxLength",
             "hintFontSize", "hintColor", "hintAttributes", "flexible",
@@ -526,7 +529,8 @@ class DynamicTextViewComponent {
                 Text(
                     text = text,
                     style = base.copy(
-                        color = hintColor ?: base.color,
+                        // No hintColor takes TextField's default, not Material's own (another one while disabled).
+                        color = hintColor ?: Configuration.TextField.defaultPlaceholderColor,
                         fontSize = effectiveSize,
                         letterSpacing = json.letterSpaced(),
                         fontWeight = hintFontWeight ?: base.fontWeight,

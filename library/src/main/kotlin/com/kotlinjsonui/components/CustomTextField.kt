@@ -60,11 +60,16 @@ fun CustomTextField(
     cursorColor: Color? = null,
     // The outline's width. Null is Material's: 1dp, 2dp under focus. A width
     // thinner than Material's focus width keeps that focus cue; 0 is no line.
-    borderWidth: Dp? = null
+    borderWidth: Dp? = null,
+    // The background while not [enabled] (`disabledBackground`). Null keeps the field's own.
+    disabledBackgroundColor: Color? = null
 ) {
     // Determine background colors
     val unfocusedBackground = backgroundColor ?: Configuration.TextField.defaultBackgroundColor
     val focusedBackground = highlightBackgroundColor ?: backgroundColor ?: Configuration.TextField.defaultHighlightBackgroundColor
+
+    // A bound colour with no value comes as Unspecified: no declared one.
+    val disabledBackground = disabledBackgroundColor?.takeIf { it != Color.Unspecified } ?: unfocusedBackground
 
     // Track focus state
     var isFocused by remember { mutableStateOf(false) }
@@ -120,6 +125,7 @@ fun CustomTextField(
             isFocused = isFocused,
             focusedBackground = focusedBackground,
             unfocusedBackground = unfocusedBackground,
+            disabledBackground = disabledBackground,
             borderColor = borderColor,
             borderWidth = borderWidth
         )
@@ -243,7 +249,8 @@ fun CustomTextFieldWithMargins(
     onEndEditing: (() -> Unit)? = null,
     enabled: Boolean = true,
     cursorColor: Color? = null,
-    borderWidth: Dp? = null
+    borderWidth: Dp? = null,
+    disabledBackgroundColor: Color? = null
 ) {
     Box(modifier = boxModifier) {
         CustomTextField(
@@ -269,7 +276,8 @@ fun CustomTextFieldWithMargins(
             onEndEditing = onEndEditing,
             enabled = enabled,
             cursorColor = cursorColor,
-            borderWidth = borderWidth
+            borderWidth = borderWidth,
+            disabledBackgroundColor = disabledBackgroundColor
         )
     }
 }

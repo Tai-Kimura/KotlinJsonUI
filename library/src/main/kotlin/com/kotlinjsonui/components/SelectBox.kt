@@ -196,6 +196,10 @@ internal fun RowScope.SelectBoxArrow(caret: SelectBoxCaret?, defaultTint: Color)
     }
 }
 
+/** A select's own background: [disabled] while not [enabled], where one is given. */
+internal fun selectBoxBackground(enabled: Boolean, base: Color, disabled: Color?): Color =
+    if (enabled) base else disabled?.takeIf { it != Color.Unspecified } ?: base
+
 /**
  * A reusable SelectBox component for KotlinJsonUI
  * 
@@ -239,7 +243,9 @@ fun SelectBox(
     cancelButtonTextColor: Color = Configuration.SelectBox.SheetButton.defaultCancelButtonTextColor,
     caret: SelectBoxCaret? = null,
     sheetTitle: String? = null,
-    cancelButtonText: String? = null
+    cancelButtonText: String? = null,
+    /** The background while not [enabled] (`disabledBackground`). Null, or Unspecified, keeps [backgroundColor]. */
+    disabledBackgroundColor: Color? = null
 ) {
     var showBottomSheet by remember { mutableStateOf(false) }
     val sheetState = rememberJsonUISheetState() // Always expand to full height
@@ -263,7 +269,7 @@ fun SelectBox(
                 shape = RoundedCornerShape(cornerRadius.toFloat().dp)
             )
             .background(
-                color = backgroundColor,
+                color = selectBoxBackground(enabled, backgroundColor, disabledBackgroundColor),
                 shape = RoundedCornerShape(cornerRadius.toFloat().dp)
             )
     ) {
