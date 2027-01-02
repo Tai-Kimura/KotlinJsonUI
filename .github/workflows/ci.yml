@@ -354,6 +354,13 @@ jobs:
       # are not compiled a second time.
       - name: Unit tests
         run: ./gradlew -I .github/ci/kotlin-warnings-as-errors.gradle :library:testReleaseUnitTest :library-dynamic:testReleaseUnitTest
+      # No job here runs the androidTest sources (they need a device), so nothing compiled them, and a deprecated
+      # createComposeRule stood in 74 files unseen (2027-01-02). The same script and the same gate as the compile above.
+      - name: Compile the androidTest sources (every Kotlin warning an error)
+        run: |
+          bash .github/ci/compile-kotlin.sh compile-android-test.log \
+            :library:compileDebugAndroidTestKotlin :library-dynamic:compileDebugAndroidTestKotlin \
+            :conformance-host:compileDebugAndroidTestKotlin
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v4
