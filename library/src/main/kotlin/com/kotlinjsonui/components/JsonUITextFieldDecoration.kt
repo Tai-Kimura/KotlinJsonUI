@@ -22,8 +22,9 @@ import com.kotlinjsonui.core.Configuration
  * over the values JsonUI knows (ticket kjui-slider-deprecated-in-material3-1-5: material3 1.5 deprecated the
  * value + VisualTransformation DecorationBox the field called; this is its state-based decorator).
  *
- * Disabled, the field keeps the declared background and outline, as on iOS: Material's own disabled colours
- * (a transparent or grey container, a faint outline) are not used.
+ * Disabled, the field draws [disabledBackground] (its disabledBackground, else the declared background) and keeps
+ * the declared outline, as on iOS: Material's own disabled colours (a transparent or grey container, a faint
+ * outline) are not used.
  *
  * The text is shown as typed (no output transformation), as the VisualTransformation.None the old form took.
  */
@@ -44,6 +45,7 @@ internal fun JsonUITextFieldDecoration(
     isFocused: Boolean,
     focusedBackground: Color,
     unfocusedBackground: Color,
+    disabledBackground: Color,
     borderColor: Color?,
     borderWidth: Dp?
 ) {
@@ -72,7 +74,7 @@ internal fun JsonUITextFieldDecoration(
                 unfocusedTextColor = textColor,
                 focusedContainerColor = unfocusedBackground,
                 unfocusedContainerColor = unfocusedBackground,
-                disabledContainerColor = unfocusedBackground
+                disabledContainerColor = disabledBackground
             ),
             container = {
                 OutlinedTextFieldDefaults.Container(
@@ -85,7 +87,7 @@ internal fun JsonUITextFieldDecoration(
                         disabledBorderColor = outlineColor,
                         focusedContainerColor = unfocusedBackground,
                         unfocusedContainerColor = unfocusedBackground,
-                        disabledContainerColor = unfocusedBackground
+                        disabledContainerColor = disabledBackground
                     ),
                     shape = shape,
                     focusedBorderThickness = when {
@@ -110,13 +112,13 @@ internal fun JsonUITextFieldDecoration(
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = focusedBackground,
                 unfocusedContainerColor = unfocusedBackground,
-                disabledContainerColor = unfocusedBackground,
+                disabledContainerColor = disabledBackground,
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,
                 disabledIndicatorColor = Color.Transparent
             ),
             container = {
-                val bg = if (isFocused) focusedBackground else unfocusedBackground
+                val bg = if (!enabled) disabledBackground else if (isFocused) focusedBackground else unfocusedBackground
                 if (bg != Color.Transparent) {
                     TextFieldDefaults.Container(
                         enabled = enabled,
@@ -125,7 +127,7 @@ internal fun JsonUITextFieldDecoration(
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = if (isFocused) focusedBackground else unfocusedBackground,
                             unfocusedContainerColor = unfocusedBackground,
-                            disabledContainerColor = unfocusedBackground,
+                            disabledContainerColor = disabledBackground,
                             focusedIndicatorColor = Color.Transparent,
                             unfocusedIndicatorColor = Color.Transparent,
                             disabledIndicatorColor = Color.Transparent

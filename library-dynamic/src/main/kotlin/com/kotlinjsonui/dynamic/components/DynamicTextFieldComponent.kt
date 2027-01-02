@@ -223,6 +223,7 @@ class DynamicTextFieldComponent {
             // declares; it was read here as the focus colour, a meaning no
             // other path gave it.
             val backgroundColor = DynamicTextFieldComponent.fieldBackground(a.common, data, context)
+            val disabledBackgroundColor = DynamicTextFieldComponent.fieldDisabledBackground(a.common, data, context)
             val borderColor = ColorParser.parseColorStringWithBinding(
                 TypedAttrs.rawString(a.common.borderColor), data, context
             ) ?: Configuration.TextField.defaultBorderColor
@@ -406,6 +407,7 @@ class DynamicTextFieldComponent {
                     backgroundColor = backgroundColor,
                     borderColor = borderColor,
                     borderWidth = borderWidth,
+                    disabledBackgroundColor = disabledBackgroundColor,
                     isOutlined = isOutlined,
                     isSecure = isSecure,
                     singleLine = singleLine,
@@ -430,6 +432,7 @@ class DynamicTextFieldComponent {
                     backgroundColor = backgroundColor,
                     borderColor = borderColor,
                     borderWidth = borderWidth,
+                    disabledBackgroundColor = disabledBackgroundColor,
                     isOutlined = isOutlined,
                     isSecure = isSecure,
                     singleLine = singleLine,
@@ -453,6 +456,19 @@ class DynamicTextFieldComponent {
             context: android.content.Context?
         ): androidx.compose.ui.graphics.Color? =
             ColorParser.parseColorStringWithBinding(TypedAttrs.rawString(common.background), data, context)
+
+        /**
+         * A text field's disabledBackground while `enabled` is false, fixed or bound; null otherwise, and when none is
+         * declared. A TextView that is only read-only (`editable: false`) is not `enabled: false`: it keeps its
+         * background, as on iOS and the web.
+         */
+        internal fun fieldDisabledBackground(
+            common: com.kotlinjsonui.dynamic.generated.CommonAttributes,
+            data: Map<String, Any>,
+            context: android.content.Context?
+        ): androidx.compose.ui.graphics.Color? =
+            if (TypedAttrs.boolean(common.enabled, data) != false) null
+            else ColorParser.parseColorStringWithBinding(TypedAttrs.rawString(common.disabledBackground), data, context)
 
         /**
          * Two-way write-back target: canonically a single FLAT identifier
@@ -701,7 +717,7 @@ class DynamicTextFieldComponent {
         private val APPLIED: Set<String> = setOf(
             "text", "hint", "placeholder", "fontColor", "hintColor",
             "hintFont", "hintFontSize", "hintAttributes", "secure", "input", "contentType",
-            "enabled", "onTextChange", "onSubmit", "onFocus",
+            "enabled", "disabledBackground", "onTextChange", "onSubmit", "onFocus",
             "onBeginEditing", "onBlur", "onEndEditing", "nextFocus",
             "fontSize", "textAlign", "borderStyle", "returnKeyType",
             "autocapitalizationType", "autocorrectionType", "maxLength",

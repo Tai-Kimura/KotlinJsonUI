@@ -6,7 +6,6 @@ package com.kotlinjsonui.dynamic.generated
 
 /** Typed attribute extraction for the `TextView` component.
  * Shared attributes are available via [common].
- * Overrides the common definition of: `disabledBackground` (use the property on this class).
  */
 data class TextViewAttributes(
     /** Attributes shared across all components. */
@@ -21,8 +20,6 @@ data class TextViewAttributes(
     val containerInset: Any? = null,
     /** Data detector types */
     val dataDetectorTypes: String? = null,
-    /** Background color when disabled - hex string or color name from colors.json */
-    val disabledBackground: String? = null,
     /** The UIKit spelling of containerInset (content inset). Same accepted shapes: a single number, or an array of 1/2/4 numbers. Was declared deprecated on kotlin ("Compose Text has no edgeInset"); retracted 2026-08-05 because Label.edgeInset maps to .padding() on Compose in both the codegen and the dynamic renderer. Unimplemented on the Compose TextView path, not impossible. [accepts: number | array] */
     val edgeInset: Any? = null,
     /** Enable/disable editing. Binding supported ("@{name}"). */
@@ -285,7 +282,6 @@ data class TextViewAttributes(
             "cols",
             "containerInset",
             "dataDetectorTypes",
-            "disabledBackground",
             "edgeInset",
             "editable",
             "flexible",
@@ -351,7 +347,6 @@ data class TextViewAttributes(
             cols = AttrCoerce.number(AttrCoerce.lookup(json, "cols")),
             containerInset = AttrCoerce.lookup(json, "containerInset"),
             dataDetectorTypes = AttrCoerce.string(AttrCoerce.lookup(json, "dataDetectorTypes")),
-            disabledBackground = AttrCoerce.string(AttrCoerce.lookup(json, "disabledBackground")),
             edgeInset = AttrCoerce.lookup(json, "edgeInset"),
             editable = AttrCoerce.attrValue(AttrCoerce.lookup(json, "editable")) { AttrCoerce.boolean(it) },
             flexible = AttrCoerce.boolean(AttrCoerce.lookup(json, "flexible")),

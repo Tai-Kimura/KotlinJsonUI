@@ -126,6 +126,7 @@ class DynamicTextViewComponent {
             // declares; it was read here as the focus colour, a meaning no
             // other path gave it.
             val backgroundColor = DynamicTextFieldComponent.fieldBackground(a.common, data, context)
+            val disabledBackgroundColor = DynamicTextFieldComponent.fieldDisabledBackground(a.common, data, context)
             // tintColor is the caret — the accent of what can be operated (4f
             // ruling, 2026-09-26), as on TextField; TextView passed none. None
             // declared: CustomTextField's own caret colour.
@@ -286,6 +287,7 @@ class DynamicTextViewComponent {
                     borderColor = borderColor,
                     isOutlined = isOutlined,
                     borderWidth = borderWidth,
+                    disabledBackgroundColor = disabledBackgroundColor,
                     maxLines = maxLines,
                     singleLine = false,
                     textStyle = TextStyle(
@@ -340,6 +342,7 @@ class DynamicTextViewComponent {
                     borderColor = borderColor,
                     isOutlined = isOutlined,
                     borderWidth = borderWidth,
+                    disabledBackgroundColor = disabledBackgroundColor,
                     maxLines = maxLines,
                     singleLine = false,
                     textStyle = TextStyle(
@@ -362,7 +365,7 @@ class DynamicTextViewComponent {
 
         /** TextView-specific attributes this component applies (see UnappliedAttributes). */
         private val APPLIED: Set<String> = setOf(
-            "text", "hint", "placeholder", "enabled", "editable", "fontSize", "fontColor",
+            "text", "hint", "placeholder", "enabled", "disabledBackground", "editable", "fontSize", "fontColor",
             "containerInset", "edgeInset", "keyboardType", "input",
             "returnKeyType", "onTextChange", "hintLineHeightMultiple", "maxLength",
             "hintFontSize", "hintColor", "hintAttributes", "flexible",
