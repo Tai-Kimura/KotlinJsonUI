@@ -388,6 +388,19 @@ abstract class PagerInterruptedScrollTest {
         swipeBack(0, listOf(0))
     }
 
+    /** The pages come back in the very frame that asks for another cell: the scrollTo is taken, and its landing told. */
+    @Test
+    fun aScrollToThatComesWithThePages() {
+        showAt(3, PAGES)
+        set { pages = 0 }
+        set {
+            pages = PAGES
+            target = 1
+        }
+        assertOn(1, listOf(1), "back with a scrollTo")
+        swipeBack(0, listOf(1, 0))
+    }
+
     /** A scrollTo, a tab and a finger on the pager that has just come back, before it has had more than a frame. */
     @Test
     fun aScrollToRightAfterTheyComeBack() = rightAfter(on = 1) { scrollTo(1) }
