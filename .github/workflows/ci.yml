@@ -360,7 +360,8 @@ jobs:
         run: |
           bash .github/ci/compile-kotlin.sh compile-android-test.log \
             :library:compileDebugAndroidTestKotlin :library-dynamic:compileDebugAndroidTestKotlin \
-            :conformance-host:compileDebugAndroidTestKotlin
+            :conformance-host:compileDebugAndroidTestKotlin \
+            :sample-app:compileDevDebugAndroidTestKotlin
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v4
