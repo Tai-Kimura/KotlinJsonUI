@@ -529,7 +529,8 @@ class DynamicTextViewComponent {
                 Text(
                     text = text,
                     style = base.copy(
-                        color = hintColor ?: base.color,
+                        // No hintColor takes TextField's default, not Material's own (another one while disabled).
+                        color = hintColor ?: Configuration.TextField.defaultPlaceholderColor,
                         fontSize = effectiveSize,
                         letterSpacing = json.letterSpaced(),
                         fontWeight = hintFontWeight ?: base.fontWeight,
