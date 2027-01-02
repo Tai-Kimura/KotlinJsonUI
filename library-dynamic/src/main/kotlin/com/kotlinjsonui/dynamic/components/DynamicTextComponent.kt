@@ -170,7 +170,7 @@ class DynamicTextComponent {
             // while ios and web coloured the disabled label
             // (Label/disabledFontColor__static/binding, run 31243724782
             // cross-effect).
-            val fontColor = if (TypedAttrs.boolean(a.common.enabled, data) == false) {
+            val fontColor = if (TypedAttrs.enabled(a.common.enabled, data) == false) {
                 ColorParser.parseColorStringWithBinding(
                     TypedAttrs.rawString(a.disabledFontColor), data, context
                 ) ?: enabledColor
@@ -430,7 +430,7 @@ class DynamicTextComponent {
                 ?.let { ColorParser.parseColorStringWithBinding(it, data, context) }
                 ?: hintStyle?.let { com.kotlinjsonui.core.Configuration.TextField.defaultPlaceholderColor }
             val enabledColor = overrideColor ?: style.color.takeIf { it != Color.Unspecified }
-            val fontColor = if (TypedAttrs.boolean(a.common.enabled, data) == false) {
+            val fontColor = if (TypedAttrs.enabled(a.common.enabled, data) == false) {
                 ColorParser.parseColorStringWithBinding(TypedAttrs.rawString(a.disabledFontColor), data, context) ?: enabledColor
             } else enabledColor
             fontColor?.let { if (it != style.color) style = style.copy(color = it) }

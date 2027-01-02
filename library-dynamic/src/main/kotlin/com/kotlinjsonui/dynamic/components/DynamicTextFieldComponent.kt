@@ -99,7 +99,7 @@ class DynamicTextFieldComponent {
                     } ?: false
 
             // Parse enabled state
-            val isEnabled = TypedAttrs.boolean(a.common.enabled, data) ?: true
+            val isEnabled = TypedAttrs.enabled(a.common.enabled, data) ?: true
 
             // Parse max lines ('maxLines' is an undeclared legacy runtime extra)
             val maxLines = JsonUINumber.int(TypedAttrs.undeclared(json, "maxLines")) ?: 1
@@ -467,7 +467,7 @@ class DynamicTextFieldComponent {
             data: Map<String, Any>,
             context: android.content.Context?
         ): androidx.compose.ui.graphics.Color? =
-            if (TypedAttrs.boolean(common.enabled, data) != false) null
+            if (TypedAttrs.enabled(common.enabled, data) != false) null
             else ColorParser.parseColorStringWithBinding(TypedAttrs.rawString(common.disabledBackground), data, context)
 
         /**

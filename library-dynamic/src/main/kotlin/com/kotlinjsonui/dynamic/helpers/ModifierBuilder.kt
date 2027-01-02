@@ -1,5 +1,7 @@
 package com.kotlinjsonui.dynamic.helpers
 
+import com.kotlinjsonui.dynamic.TypedAttrs
+import com.kotlinjsonui.dynamic.generated.AttrValue
 import com.kotlinjsonui.dynamic.JsonUINumber
 import com.kotlinjsonui.core.DeclaredSpelling
 import android.content.Context
@@ -1060,13 +1062,15 @@ object ModifierBuilder {
             TapAccessibility.stoppedAround(json)
 
     /**
-     * common.enabled — resolved value, or null when the attribute is absent.
-     * Accepts the literal boolean and the `@{binding}` form (canonical bool
-     * value context via DataBindingContext); an unresolved binding falls back
-     * to the attribute default (enabled).
+     * common.enabled — its value, or null when the attribute is absent
+     * (TypedAttrs.enabled: a binding with no value is false).
      */
-    private fun resolveEnabled(json: JsonObject, data: Map<String, Any>): Boolean? =
-        resolveFlag(json, "enabled", data)
+    private fun resolveEnabled(json: JsonObject, data: Map<String, Any>): Boolean? {
+        val raw = json.get("enabled")?.takeIf { it.isJsonPrimitive }?.asJsonPrimitive ?: return null
+        if (raw.isBoolean) return raw.asBoolean
+        if (!raw.isString || !isBinding(raw.asString)) return null
+        return TypedAttrs.enabled(AttrValue.Binding(raw.asString.removeSurrounding("@{", "}")), data)
+    }
 
     /**
      * common.canTap, the tap gate: open unless it is `false` or a binding

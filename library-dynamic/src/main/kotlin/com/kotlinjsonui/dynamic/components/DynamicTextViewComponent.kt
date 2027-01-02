@@ -88,7 +88,7 @@ class DynamicTextViewComponent {
             // the one argument the library does expose. Same resolution the
             // codegen reached (textview_component.rb:481-497), reproduced so
             // the two paths cannot disagree about a disabled field.
-            val isEnabled = (TypedAttrs.boolean(a.common.enabled, data) ?: true) &&
+            val isEnabled = (TypedAttrs.enabled(a.common.enabled, data) ?: true) &&
                 (TypedAttrs.boolean(a.editable, data) ?: true)
 
             // Text style (supports @{binding})

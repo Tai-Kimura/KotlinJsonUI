@@ -124,7 +124,7 @@ class DynamicSliderComponent {
             }
 
             // Parse enabled state (supports @{binding})
-            val isEnabled = TypedAttrs.boolean(a.common.enabled, data) ?: true
+            val isEnabled = TypedAttrs.enabled(a.common.enabled, data) ?: true
 
             // Calculate steps if specified
             val steps = a.step?.toFloat()?.let { step ->

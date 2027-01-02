@@ -217,7 +217,7 @@ class DynamicTabViewComponent {
             // disabled()), and a tab still switched (jsonui-cli
             // kjui-dynamic-components-that-skip-the-common-modifiers, B7 — the
             // kjui codegen passes the same `enabled` to NavigationBarItem).
-            val tabsEnabled = TypedAttrs.boolean(a.common.enabled, data) ?: true
+            val tabsEnabled = TypedAttrs.enabled(a.common.enabled, data) ?: true
 
             // Build tab items data
             val tabItems = tabItemsOf(tabsArray)

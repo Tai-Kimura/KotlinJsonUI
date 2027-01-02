@@ -435,7 +435,7 @@ class DynamicSelectBoxComponent {
 
             // Enabled state (supports @{binding}). The declared `enabled`
             // only: the undeclared `disabled` is not read (see NOT_READ).
-            val isEnabled = TypedAttrs.boolean(a.common.enabled, data) ?: true
+            val isEnabled = TypedAttrs.enabled(a.common.enabled, data) ?: true
 
             // Parse placeholder — spec canonical `prompt` (primary) plus the
             // `hint` / `placeholder` aliases. Routed through ResourceResolver
@@ -609,7 +609,7 @@ class DynamicSelectBoxComponent {
 
             // Enabled state (supports @{binding}). The declared `enabled`
             // only: the undeclared `disabled` is not read (see NOT_READ).
-            val isEnabled = TypedAttrs.boolean(a.common.enabled, data) ?: true
+            val isEnabled = TypedAttrs.enabled(a.common.enabled, data) ?: true
 
             // Parse placeholder — spec canonical `prompt` (primary) plus the
             // `hint` / `placeholder` aliases. Routed through ResourceResolver
