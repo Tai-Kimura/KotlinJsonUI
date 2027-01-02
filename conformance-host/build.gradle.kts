@@ -123,6 +123,13 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
     if (!name.contains("AndroidTest") && !name.contains("UnitTest")) {
         compilerOptions.allWarningsAsErrors.set(true)
     }
+    // CI compiles the androidTest sources with every warning an error too (.github/ci/kotlin-warnings-as-errors.gradle).
+    // The test-runner driver among them (com/jsonui/testrunner) is a copy of jsonui-test-runner's, not edited here; these
+    // are the two warnings it has.
+    if (name.contains("AndroidTest")) {
+        compilerOptions.optIn.add("kotlinx.serialization.ExperimentalSerializationApi")
+        compilerOptions.freeCompilerArgs.add("-Xwarning-level=REDUNDANT_ELSE_IN_WHEN:disabled")
+    }
 }
 
 dependencies {

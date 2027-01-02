@@ -6,7 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -52,6 +52,7 @@ class AccessibilitySelectedDeviceTest {
     /** The AccessibilityNodeInfo whose view-id (testTag as resource id) is [id], as TalkBack is handed it. */
     /** What TalkBack is handed for [id], polled until it agrees with [checked] (the platform refreshes it after the
      *  semantics change, not with it), as (isChecked, stateDescription). */
+    @Suppress("DEPRECATION") // isChecked: its replacement is API 36
     private fun told(id: String, checked: Boolean): Pair<Boolean?, String?> {
         var last: Pair<Boolean?, String?> = null to null
         repeat(30) {

@@ -40,7 +40,7 @@ class KjuiImageFrameStateOrderTest {
         }
         instrumentation.waitForIdleSync()
         if (!endFirst) {
-            instrumentation.runOnMainSync { end(frame!!, frame!!.request("https://order.invalid/a.png", context)) }
+            instrumentation.runOnMainSync { end(frame!!, frame.request("https://order.invalid/a.png", context)) }
             instrumentation.waitForIdleSync()
         }
         instrumentation.runOnMainSync { frame!!.stop() }
