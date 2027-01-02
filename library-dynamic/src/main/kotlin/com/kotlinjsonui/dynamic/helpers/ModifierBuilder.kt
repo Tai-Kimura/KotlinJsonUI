@@ -723,7 +723,12 @@ object ModifierBuilder {
         val highlightBg = if (resolveHighlighted(json, data) == true) {
             ColorParser.parseColorWithBinding(json, "highlightBackground", data, context)
         } else null
-        val effectiveBg = highlightBg ?: bgColor
+        // `disabledBackground` while `enabled` is false, fixed or bound, over the base and the highlight, as kjui's
+        // codegen draws it (ModifierBuilder.disabled_background).
+        val disabledBg = if (resolveEnabled(json, data) == false) {
+            ColorParser.parseColorWithBinding(json, "disabledBackground", data, context)
+        } else null
+        val effectiveBg = disabledBg ?: highlightBg ?: bgColor
         if (press == null) {
             if (effectiveBg != null) {
                 result = result.background(effectiveBg)
