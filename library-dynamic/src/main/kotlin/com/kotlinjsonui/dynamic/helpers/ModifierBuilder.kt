@@ -677,7 +677,7 @@ object ModifierBuilder {
         }
     }
 
-    /** build_background: cornerRadius → clip + border(solid/dashed/dotted) + background color */
+    /** build_background: border(dashed/dotted) + cornerRadius → clip + border(solid) + background color */
     fun applyBackground(
         modifier: Modifier,
         json: JsonObject,
@@ -693,6 +693,16 @@ object ModifierBuilder {
         val borderWidth = dimen(json.get("borderWidth"), data)
         val borderStyle = json.get("borderStyle")?.asString ?: "solid"
 
+        // A dashed or dotted line runs on the view's edge, half of it outside: outside the clip too, which cut that
+        // half off through 2.69.1 (as the codegen's chain, build_border_and_clip). A solid one is drawn inside the view.
+        val borderShape = ownShape ?: if (cornerRadius != null) RoundedCornerShape(cornerRadius.dp) else RectangleShape
+        val hasBorder = borderColor != null && borderWidth != null
+        val onTheEdge = borderStyle == "dashed" || borderStyle == "dotted"
+        if (hasBorder && onTheEdge) {
+            result = if (borderStyle == "dashed") result.dashedBorder(borderWidth.dp, borderColor, borderShape)
+            else result.dottedBorder(borderWidth.dp, borderColor, borderShape)
+        }
+
         // Clip with corner radius — or with the component's own shape, which no cornerRadius
         // changes (a Segment's capsule, [ownShape]).
         if (ownShape != null) {
@@ -701,15 +711,7 @@ object ModifierBuilder {
             result = result.clip(RoundedCornerShape(cornerRadius.dp))
         }
 
-        // Border
-        if (borderColor != null && borderWidth != null) {
-            val borderShape = ownShape ?: if (cornerRadius != null) RoundedCornerShape(cornerRadius.dp) else RectangleShape
-            result = when (borderStyle) {
-                "dashed" -> result.dashedBorder(borderWidth.dp, borderColor, borderShape)
-                "dotted" -> result.dottedBorder(borderWidth.dp, borderColor, borderShape)
-                else -> result.border(borderWidth.dp, borderColor, borderShape)
-            }
-        }
+        if (hasBorder && !onTheEdge) result = result.border(borderWidth.dp, borderColor, borderShape)
 
         // Background color, with `highlighted` swapping it for
         // `highlightBackground`: the background while `highlighted` (literal
