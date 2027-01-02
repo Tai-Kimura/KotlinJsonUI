@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      JSONUI_CLI_MANIFEST_REF: 127acefd943c174ec78e12e0a7d45b2766635e25 # jsonui-cli release/2.6.28 (on v2.6.28 later): the pager kjui generates for a cut scroll (GeneratedPager.kt)
+      JSONUI_CLI_MANIFEST_REF: c106f401d6398ddd9286237aebb690ae07370ef7 # jsonui-cli, the release after 2.6.28 (tagged later): disabledBackground on the text inputs (GeneratedTextInputs.kt), the pager with no pages (GeneratedPager.kt)
     steps:
       - uses: actions/checkout@v4
       - name: Verify sha256 against pinned manifest
